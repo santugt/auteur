@@ -94,7 +94,7 @@ def extract_json(text: str) -> Any:
 
 def slugify(name: str, prefix: str = "") -> str:
     s = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "item"
-    if s[0].isdigit():
+    if s[0].isdigit() and not prefix:
         s = "x" + s
     return f"{prefix}{s}"[:64]
 

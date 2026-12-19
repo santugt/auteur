@@ -115,7 +115,8 @@ class MockProvider(Provider):
         scene_id = self._field(prompt, "SCENE_ID", "scene_x")
         chars = [c.strip() for c in self._field(prompt, "CHARACTER_IDS", "").split(",") if c.strip()]
         loc = self._field(prompt, "LOCATION_ID", "") or None
-        lines = re.findall(r"(?m)^([A-Z][A-Z]+):\s*(.+)$", prompt)
+        scene_text = prompt.split("SCENE TEXT:", 1)[-1].split("Break this scene", 1)[0]
+        lines = re.findall(r"(?m)^([A-Z][A-Z]+):\s*(.+)$", scene_text)
         shots = [{"framing": "wide", "movement": "slow_push_in", "duration": 5, "characters": chars,
                   "location": loc, "action": "Establish the space; the main character enters from frame left.",
                   "beats": [{"t": "0-2", "do": "the space is still, wind moves the dust"},

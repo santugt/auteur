@@ -81,19 +81,19 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 - [x] `auteur/prompts.py`: keyframe prompt and 7-part video prompt, mode routing, references (camera tree)
 - [x] `auteur/lint.py`: 25 rules from the field failure tables
 - [x] `auteur/vision.py`: dHash, sharpness, exposure, saliency, transition risk, keyframes, scene cuts, contact sheet
-- [ ] `auteur/cost.py`: estimate per shot and film from Capabilities; budget guard (`ensure_budget`) used before every paid call
-- [ ] `auteur/generate.py`: character sheets and location plates; keyframes with N candidates + VLM judge
+- [x] `auteur/cost.py`: estimate per shot and film from Capabilities; budget guard (`ensure_budget`) used before every paid call
+- [x] `auteur/generate.py`: character sheets and location plates; keyframes with N candidates + VLM judge
       (task `judge`); end frames; video takes (cache by request hash, store object, write take, log cost); retries
-- [ ] `auteur/qc.py`: per take: duration, in-clip cut detection (vision.scene_cuts), first-frame dHash vs keyframe,
+- [x] `auteur/qc.py`: per take: duration, in-clip cut detection (vision.scene_cuts), first-frame dHash vs keyframe,
       luma/temperature drift first→last, frozen-frame check; auto-select best take; colour-match suggestion
-- [ ] `auteur/audio.py`: dialogue TTS per character (locked voice id per TTS profile), on/off screen, loudnorm,
+- [x] `auteur/audio.py`: dialogue TTS per character (locked voice id per TTS profile), on/off screen, loudnorm,
       optional lipsync; SRT from script lines (timing from shot positions)
-- [ ] `auteur/assemble.py`: timeline from selected takes (trim to shot duration, drop first sharp frame option),
+- [x] `auteur/assemble.py`: timeline from selected takes (trim to shot duration, drop first sharp frame option),
       concat, dialogue + music (ducking) + native audio mix, -16 LUFS, burn-in or sidecar SRT, CMX3600 EDL, `timeline.yaml`
-- [ ] `auteur/analyze.py`: reference video → cuts + keyframes + contact sheet + optional VLM shot descriptions
+- [x] `auteur/analyze.py`: reference video → cuts + keyframes + contact sheet + optional VLM shot descriptions
       → shot skeleton (`writer.import_videomd_shots`); also import rea-video VIDEO.md
-- [ ] `auteur/pipeline.py`: `status()` (per-shot stage table), `next_actions()`, `run(until=...)` that stops at every gate
-- [ ] `auteur/cli.py`: `init, providers (list/test), write (treatment/bible/scenes/shots/import), check, prompt, lint,
+- [x] `auteur/pipeline.py`: `status()` (per-shot stage table), `next_actions()`, `run(until=...)` that stops at every gate
+- [x] `auteur/cli.py`: `init, providers (list/test), write (treatment/bible/scenes/shots/import), check, prompt, lint,
       estimate, approve, sheets, keyframes, risk, render, qc, select, voice, assemble, analyze, status, run, studio, mcp`
 - [ ] `auteur/mcp_server.py`: MCP tools mirroring the CLI (use the installed `mcp` package; fall back to minimal stdio JSON-RPC)
 - [ ] `auteur/studio/`: stdlib http.server + one HTML page: bible, shot board (keyframe, takes, lint, risk, QC), approve buttons
@@ -102,7 +102,7 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
       Wan via ComfyUI, ElevenLabs, Claude, GPT, Gemini, Ollama, a Kling-direct http template)
 - [ ] `examples/lighthouse/`: demo idea; `auteur run` with mock providers produces a real mp4
 - [ ] `tests/`: pytest for continuity (including the real "12 vs 16 years" case), lint, prompts, risk, the mock end-to-end render
-- [ ] `pyproject.toml` (console script `auteur`, extras `[anthropic]`, `[mcp]`), MIT `LICENSE`, `README.md`
+- [x] `pyproject.toml` (console script `auteur`, extras `[anthropic]`, `[mcp]`), MIT `LICENSE`, `README.md`
 - [ ] CI: `.github/workflows/ci.yml` running pytest with ffmpeg
 
 ## Rules for every session
@@ -116,3 +116,4 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 ## Status log (append one line per session)
 
 - 2026-12-19 session 1: analysis done, core modules (util → vision) written. Continuity verified on the real film transcript: catches "12 vs 16 years ago" and Talu/Taru/Tallu. Next: cost.py, then generate.py.
+- 2026-12-19 session 1b: cost, generate, qc, audio, assemble, analyze, pipeline, cli, pyproject done. Mock end-to-end `auteur run` makes a 31 s cut with dialogue, SRT, EDL in ~20 s. Next: mcp_server.py, studio, skill, examples, tests, README, CI.
