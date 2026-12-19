@@ -5,10 +5,10 @@ f = p.film
 f.update({
  "logline": "Day seventeen at Kurukshetra: amid nearly four million warriors, Karna and Arjuna finally meet, and a sinking chariot wheel decides the war.",
  "genre": "epic historical war", "target_minutes": 1,
- "style_lock": "Photoreal epic Indian historical war film, ancient Bharata, widescreen cinematography, warm low late-afternoon sun through thick ochre dust haze, bronze and saffron palette with deep blue shadows, film grain, no modern objects",
+ "style_lock": "Photoreal epic Indian historical war film, ancient Bharata, full-frame 16:9 image with no black bars or borders, warm low late-afternoon sun through thick ochre dust haze, bronze and saffron palette with deep blue shadows, film grain, no modern objects",
  "palette": "ochre dust, burnished gold, saffron, white horses, deep blue shadow",
  "budget_usd": 25.0, "subtitles": True,
- "audio": {"use_native_audio": True, "music": None, "loudness_lufs": -14.0},
+ "audio": {"use_native_audio": True, "native_policy": "dialogue_only", "music": None, "ambience": None, "loudness_lufs": -14.0},
 })
 p.save_film(f)
 C = [
@@ -31,66 +31,122 @@ C = [
 ]
 for c in C: p.put("character", c)
 p.put("location", dict(id="loc_kurukshetra", name="Kurukshetra battlefield, day seventeen",
-  description="A vast flat plain of trampled ochre earth to the horizon; ranks of war elephants, chariots, cavalry and infantry of two armies, millions strong, held back in a huge ring around an open clearing; tall coloured banners; broken chariots and spent arrows on the ground; dust hanging in the air",
-  lighting="low golden late-afternoon sun from frame right, long shadows, thick dust haze", time_of_day="late afternoon"))
+  description="A vast flat plain of trampled ochre earth to the horizon, with the battle raging everywhere: infantry clashing, "
+              "war elephants, cavalry and hundreds of chariots locked in fighting in every direction; tall coloured banners; "
+              "broken chariots and spent arrows on the ground; dust hanging in the air. Nobody stands watching.",
+  lighting="low golden late-afternoon sun in the west, long shadows, thick dust haze", time_of_day="late afternoon"))
 p.put("prop", dict(id="prop_arjuna_chariot", name="Arjuna's chariot",
-  description="large ornate golden war chariot with two big spoked wheels, pulled by four white horses, a tall saffron banner bearing the image of Hanuman the monkey god"))
+  description="large ornate golden war chariot with two big spoked wheels, pulled by four WHITE horses, a tall saffron banner bearing the image of Hanuman the monkey god"))
 p.put("prop", dict(id="prop_karna_chariot", name="Karna's chariot",
-  description="heavy dark bronze war chariot with two big spoked wheels, pulled by four black horses, a tall white banner bearing a coiled golden rope emblem"))
+  description="heavy dark bronze war chariot with two big spoked wheels, pulled by four BLACK horses, a tall white banner bearing a coiled golden rope emblem"))
+
 text = """EXT. KURUKSHETRA - DAY SEVENTEEN - LATE AFTERNOON
-Two armies ring an open clearing. Thousands of conch shells sound.
-Arjuna's golden chariot, Krishna at the reins, charges in. Karna's bronze chariot, Shalya at the reins, charges to meet it.
-Arrows fill the sky. Karna's serpent arrow knocks the crown from Arjuna's head as Krishna presses the chariot into the earth.
-Karna's wheel sinks into the mud. He leaps down to free it.
+The battle rages across the whole plain. Arjuna's golden chariot (Krishna at the reins) and Karna's bronze chariot
+(Shalya at the reins) cut through the fighting toward each other from opposite ends of the field.
+At eighty metres they open fire. Arrows meet and shatter in the air between them.
+Karna looses his serpent arrow at Arjuna's throat. Krishna presses the chariot down into the earth; the arrow takes
+Arjuna's crown instead of his head.
+Karna's left wheel sinks into the mud. He leaps down to free it.
 KARNA: Arjuna, wait! Dharma forbids striking a man without his chariot.
 KRISHNA: Where was dharma when Abhimanyu died alone? Now, Partha.
-Arjuna looses the Anjalika arrow. Karna falls against the wheel. His light rises into the setting sun.
+Arjuna looses the Anjalika arrow. It strikes Karna. He falls against the wheel as the sun sets behind Arjuna.
 """
-p.put("scene", dict(id="scene_001", order=1, title="The last duel", location="loc_kurukshetra",
-  time_of_day="late afternoon", characters=["char_arjuna","char_karna","char_krishna","char_shalya"],
-  summary="Karna vs Arjuna, day 17", text=text))
 A, K, KR, S = "char_arjuna", "char_karna", "char_krishna", "char_shalya"
 AC, KC, L = "prop_arjuna_chariot", "prop_karna_chariot", "loc_kurukshetra"
-shots = [
- dict(d=8, chars=[], props=[], framing="extreme_wide", angle="high", movement="slow_push_in",
-  action="Aerial view: two immense armies, millions of soldiers, war elephants and chariots in dense ranks to the horizon, form a giant ring around an empty clearing of ochre earth; dust rises; banners ripple",
-  sound="thousands of conch shells and war drums across the plain"),
- dict(d=6, chars=[A, KR], props=[AC], framing="wide", angle="low", movement="dolly",
-  action="Arjuna's golden chariot with four white horses charges from frame left toward frame right, Krishna holding the reins, Arjuna standing tall with the great bow; the Hanuman banner snaps in the wind",
-  sound="thundering hooves, chariot wheels, wind on the banner"),
- dict(d=6, chars=[K, S], props=[KC], framing="wide", angle="low", movement="dolly",
-  action="Karna's bronze chariot with four black horses charges from frame right toward frame left, Shalya at the reins, Karna standing with his black bow raised, the low sun blazing behind him",
-  sound="hooves, iron-rimmed wheels, soldiers roaring"),
- dict(d=4, chars=[A], props=[], framing="medium_close", angle="eye_level", movement="slow_push_in",
-  action="Arjuna draws the Gandiva bowstring back to his cheek, eyes locked toward frame right",
-  sound="bowstring creaking, distant battle"),
- dict(d=4, chars=[K], props=[], framing="medium_close", angle="eye_level", movement="slow_push_in",
-  action="Karna draws his black bow to full, the sun flaring behind his head, eyes locked toward frame left",
-  sound="bowstring creaking, wind"),
- dict(d=8, chars=[A, K], props=[AC, KC], framing="extreme_wide", angle="high", movement="orbit",
-  action="The two chariots circle each other in the clearing; dense volleys of arrows fly between them and collide mid-air in bursts of sparks",
-  sound="whistling arrows, metal clashes, sparks"),
- dict(d=6, chars=[A, KR], props=[AC], framing="medium", angle="eye_level", movement="static",
-  action="Krishna presses his foot down and the golden chariot sinks a hand's width into the earth as a glowing serpent-shaped arrow streaks in from frame right and knocks the golden crown from Arjuna's head",
-  sound="hissing serpent arrow, a metallic clang"),
- dict(d=6, chars=[K], props=[KC], framing="wide", angle="low", movement="static",
-  action="The left wheel of Karna's bronze chariot sinks deep into wet mud and stops; Karna leaps down and grips the wheel with both hands, straining to lift it",
-  sound="sucking mud, horses neighing",
-  dialogue=[dict(speaker=K, line="Arjuna, wait! Dharma forbids striking a man without his chariot.", on_screen=True)]),
- dict(d=6, chars=[KR, A], props=[AC], framing="medium", angle="eye_level", movement="slow_push_in",
-  action="Krishna turns from the reins toward Arjuna and speaks calmly; Arjuna listens, bow in hand",
-  sound="wind, distant drums",
-  dialogue=[dict(speaker=KR, line="Where was dharma when Abhimanyu died alone? Now, Partha.", on_screen=True)]),
- dict(d=4, chars=[A], props=[], framing="medium_close", angle="low", movement="static",
-  action="Arjuna draws a crescent-headed arrow glowing with golden light and releases it toward frame right",
-  sound="a rising hum, then a thunderous release"),
- dict(d=6, chars=[K], props=[KC], framing="wide", angle="eye_level", movement="pull_out",
-  action="In the setting sun Karna sinks to his knees against the sunken wheel and falls back still; a soft golden light rises from his chest up into the sun; the armies stand silent",
-  sound="silence, a single conch shell far away"),
+beats = [
+ dict(id="war", what="the whole plain is one huge battle"),
+ dict(id="approach", what="the two chariots cut through the fighting toward each other", cause="war"),
+ dict(id="duel", what="at eighty metres they shoot; arrows meet in the air", cause="approach"),
+ dict(id="serpent", what="Karna's serpent arrow flies at Arjuna; Krishna presses the chariot down; it takes the crown",
+      cause="duel", sets={"Arjuna's crown": "gone, his hair loose"}),
+ dict(id="wheel", what="Karna's left wheel sinks; he jumps down and heaves at it", cause="serpent",
+      sets={"Karna's chariot": "stuck, left wheel sunk in mud", "Karna": "on foot beside the wheel, bow on the ground"}),
+ dict(id="plea", what="Karna asks Arjuna to wait", cause="wheel"),
+ dict(id="reply", what="Krishna refuses and tells Arjuna to shoot", cause="plea"),
+ dict(id="anjalika", what="Arjuna looses the Anjalika arrow; it flies and strikes Karna", cause="reply"),
+ dict(id="fall", what="Karna falls against the wheel as the sun sets", cause="anjalika", sets={"Karna": "fallen, still"}),
 ]
-names = ["the_ring","arjuna_charges","karna_charges","arjuna_draws","karna_draws","arrow_storm","nagastra","the_wheel","now_partha","anjalika","sunset"]
-for i,(s,n) in enumerate(zip(shots,names),1):
-    p.put("shot", dict(id=f"shot_{i:02d}_{n}", scene="scene_001", order=i, duration=s["d"], characters=s["chars"],
-      location=L, props=s["props"], framing=s["framing"], angle=s["angle"], movement=s["movement"],
-      action=s["action"], sound=s["sound"], dialogue=s.get("dialogue", []), mode="first_frame"))
-print("ok", len(shots), sum(s["d"] for s in shots), "s")
+def at(ax, kx, karna_on_foot=False):
+    d = {AC: {"at": [ax, 0], "facing": KC}, KC: {"at": [kx, 0], "facing": AC},
+         A: {"on": AC, "facing": K}, KR: {"on": AC, "facing": K}, S: {"on": KC, "facing": A}}
+    d[K] = {"at": [kx - 1.5, -1.5], "facing": A} if karna_on_foot else {"on": KC, "facing": A}   # on foot: beside the sunken wheel
+    return d
+pos = {"war": at(-400, 400), "approach": at(-160, 160), "duel": at(-40, 40), "serpent": at(-40, 40)}
+for b in ("wheel", "plea", "reply", "anjalika", "fall"):
+    pos[b] = at(-40, 40, karna_on_foot=True)
+staging = {"axis": [A, K], "side": "left", "sun": 270,
+           "landmarks": {"the Pandava army fighting": [-600, 0], "the Kaurava army fighting": [600, 0],
+                         "the setting sun": [-5000, 0]},
+           "beats": pos}
+p.put("scene", dict(id="scene_001", order=1, title="The last duel", location=L, time_of_day="late afternoon",
+  characters=[A, K, KR, S], summary="Karna vs Arjuna, day 17", text=text, beats=beats, staging=staging))
+
+WAR = "the battle rages in every direction behind them: soldiers fighting, elephants charging, chariots crossing; nobody watching"
+shots = [
+ # beat, name, duration, kind, chars, props, framing, angle, movement, action, sound, extras
+ ("war", "plain", 3, "establishing", [], [], "extreme_wide", "high", "slow_push_in",
+  "Aerial view: the whole plain is one huge battle to the horizon: dense infantry clashing, war elephants, cavalry, hundreds of chariots; dust rises; banners ripple",
+  "the roar of battle, conch shells, war drums", {}),
+ ("approach", "closing", 4, "action", [A, K, KR, S], [AC, KC], "extreme_wide", "high", "tracking",
+  "High wide view: the two chariots race toward each other across the battlefield, the gap between them closing fast, fighting all around",
+  "hooves, wind, distant battle", {"mode": "first_last"}),
+ ("approach", "arjuna_cuts_through", 3, "action", [A, KR], [AC], "wide", "low", "tracking",
+  "Arjuna's golden chariot with four white horses bursts through the fighting from frame left to frame right at full gallop, soldiers diving aside; Krishna drives, Arjuna stands with the great bow",
+  "thundering hooves, wheels, clashing weapons", {"mode": "first_last"}),
+ ("approach", "karna_cuts_through", 3, "action", [K, S], [KC], "wide", "low", "tracking",
+  "Karna's bronze chariot with four black horses smashes through the fighting from frame right to frame left at full gallop; Shalya drives, Karna stands with the black bow",
+  "thundering hooves, wheels, clashing weapons", {"mode": "first_last"}),
+ ("duel", "two_shot", 3, "action", [A, K, KR, S], [AC, KC], "wide", "eye_level", "static",
+  "Both chariots pull up eighty metres apart, side-on to us; Arjuna (frame left) and Karna (frame right) raise their bows at the same instant",
+  "horses skidding, bows creaking", {}),
+ ("duel", "arjuna_shoots", 2, "action", [A], [AC], "medium", "low", "static",
+  "Arjuna draws to his ear and releases; the string snaps forward", "the twang of a great bow", {}),
+ ("duel", "karna_shoots", 2, "action", [K], [KC], "medium", "low", "static",
+  "Karna draws and releases in one motion; the string snaps forward", "the twang of a great bow", {}),
+ ("duel", "arrows_meet", 3, "action", [A, K], [AC, KC], "wide", "eye_level", "static",
+  "Two volleys of arrows streak across the frame from both sides and smash into each other in mid-air between the chariots, splinters bursting",
+  "whistling arrows, cracking wood", {"link": {"type": "cause"}}),
+ ("serpent", "karna_serpent", 3, "action", [K], [KC], "medium_close", "low", "static",
+  "Karna nocks a black arrow shaped like a hooded serpent, its head glowing; he draws and releases toward frame left",
+  "a hiss rising to a shriek", {}),
+ ("serpent", "krishna_presses", 3, "action", [A, KR], [AC], "over_the_shoulder", "eye_level", "static",
+  "Krishna stamps down and the golden chariot sinks knee-deep into the earth; at that instant a glowing serpent arrow flashes past and knocks the golden crown off Arjuna's head, his long hair spilling free",
+  "a hiss, a metallic clang, earth groaning", {"camera": {"at": "behind:char_krishna"}, "link": {"type": "cause"}}),
+ ("wheel", "wheel_sinks", 3, "action", [K, S], [KC], "medium", "low", "static",
+  "The left wheel of Karna's bronze chariot plunges into wet mud and stops dead; the black horses rear; Karna leaps down",
+  "sucking mud, horses screaming", {"from_beat": "serpent"}),
+ ("wheel", "karna_heaves", 3, "action", [K], [KC], "medium_close", "eye_level", "handheld",
+  "Karna, on foot, grips the sunken wheel with both hands and heaves, muscles straining, his bow lying in the mud",
+  "mud, Karna's breath, distant battle", {}),
+ ("plea", "karna_plea", 5, "dialogue", [K], [KC], "medium_close", "eye_level", "static",
+  "Karna, beside his stuck wheel, looks up toward frame left and calls out",
+  "wind", {"dialogue": [dict(speaker=K, line="Arjuna, wait! Dharma forbids striking a man without his chariot.", on_screen=True)]}),
+ ("reply", "krishna_reply", 5, "dialogue", [KR, A], [AC], "medium", "eye_level", "static",
+  "Krishna turns from the reins to Arjuna and speaks; Arjuna, crownless, listens with the bow in hand",
+  "wind", {"dialogue": [dict(speaker=KR, line="Where was dharma when Abhimanyu died alone? Now, Partha.", on_screen=True)]}),
+ ("anjalika", "arjuna_draws", 3, "action", [A], [AC], "medium_close", "low", "static",
+  "Arjuna draws a crescent-headed arrow glowing gold to his ear and releases toward frame right",
+  "a rising hum, then a thunderous release", {}),
+ ("anjalika", "arrow_flies", 2, "action", [A, K], [AC, KC], "wide", "eye_level", "tracking",
+  "The glowing crescent arrow streaks from frame left across the battlefield toward Karna at frame right",
+  "a rising shriek", {"link": {"type": "cause"}}),
+ ("anjalika", "impact", 2, "action", [K], [KC], "medium", "eye_level", "static",
+  "The glowing arrow strikes Karna in the chest; he is thrown back against the sunken wheel",
+  "a deep impact, then silence", {"link": {"type": "cause"}}),
+ ("fall", "karna_falls", 4, "drama", [K], [KC], "wide", "low", "slow_push_in",
+  "Karna slides down against the wheel into the mud and lies still; across the field, behind Arjuna's chariot, the red sun touches the horizon",
+  "silence, then a single conch shell far away", {}),
+ ("fall", "field", 4, "establishing", [A, K, KR, S], [AC, KC], "extreme_wide", "high", "pull_out",
+  "High view pulling away: Karna lies by his stuck chariot, Arjuna's chariot stands eighty metres away, and around them the battle slowly stops as the sun sets",
+  "wind, a single conch", {}),
+]
+for i, (beat, name, d, kind, chars, props, framing, angle, mv, action, sound, extra) in enumerate(shots, 1):
+    sh = dict(id=f"shot_{i:02d}_{name}", scene="scene_001", order=i, duration=d, beat=beat, kind=kind,
+              characters=chars, props=props, location=L, framing=framing, angle=angle, movement=mv,
+              action=action, sound=sound, crowd=WAR, dialogue=extra.get("dialogue", []),
+              mode=extra.get("mode", "first_frame"), camera=extra.get("camera", {}),
+              from_beat=extra.get("from_beat"))
+    if "link" in extra:
+        sh["link"] = {**extra["link"], "to": f"shot_{i-1:02d}_{shots[i-2][1]}"}
+    p.put("shot", sh)
+print("ok", len(shots), sum(s[2] for s in shots), "s")

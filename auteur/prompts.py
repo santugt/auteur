@@ -17,6 +17,8 @@ from pathlib import Path
 from .project import Project
 from .providers.base import Capabilities
 from .schema import character_stage
+from . import staging as staging_mod
+from .story import kind_of
 
 FRAMING = {"extreme_wide": "extreme wide shot", "wide": "wide establishing shot", "full": "full shot",
            "medium": "medium shot", "medium_close": "medium close-up", "close": "close-up",
@@ -109,11 +111,23 @@ def keyframe_prompt(proj: Project, shot: dict, end: bool = False) -> str:
     if loc:
         parts.append(f"Location: {loc}.")
     chars = _char_block(proj, shot)
+    crowd = shot.get("crowd") or ""
     if chars:
         parts.append("Characters (exactly these, exactly this look): " + " | ".join(chars) + ".")
-        parts.append(f"Exactly {len(chars)} {'person' if len(chars) == 1 else 'people'} in frame, each in a different pose.")
+        if crowd:
+            parts.append(f"These {len(chars)} are the only named characters; everyone else is background: {crowd}.")
+        else:
+            parts.append(f"Exactly {len(chars)} {'person' if len(chars) == 1 else 'people'} in frame, each in a different pose.")
+    elif crowd:
+        parts.append(f"No named characters in frame; background: {crowd}.")
     else:
         parts.append("No people, no hands, no faces.")
+    geo = staging_mod.describe(proj, shot)
+    if geo and geo["text"]:
+        parts.append("Staging (keep exactly): " + geo["text"])
+    st = staging_mod.states_until(proj, shot)
+    if st:
+        parts.append("Current state (already happened): " + "; ".join(st) + ".")
     if shot.get("composition"):
         parts.append(f"Composition: {shot['composition']}.")
     beat = (shot.get("beats") or [{}])[-1 if end else 0].get("do") if shot.get("beats") else shot.get("action")
@@ -147,23 +161,43 @@ def video_prompt(proj: Project, shot: dict, caps: Capabilities, mode: str, short
                                      _location_line(proj, shot)) if x)
         if comp:
             lines.append(f"[COMPOSITION] {comp}.")
+    geo = staging_mod.describe(proj, shot)
+    if geo and geo["text"]:
+        tail = ("These are the positions in the first frame; people move only as the beats say, and screen "
+                "directions never flip." if kind_of(shot) == "action" else
+                "Keep these positions, distances and directions for the whole shot.")
+        lines.append(f"[STAGING] {geo['text']} {tail}")
+    st = staging_mod.states_until(proj, shot)
+    if st:
+        lines.append("[STATE] Already happened: " + "; ".join(st) + ".")
     cb = _char_block(proj, shot)
-    lines.append("[CHARACTERS] " + (" | ".join(cb) if cb else "No people, no hands, no faces."))
+    crowd = shot.get("crowd") or ""
+    lines.append("[CHARACTERS] " + ((" | ".join(cb) + ".") if cb else ("No named characters." if crowd else "No people, no hands, no faces."))
+                 + (f" Background, always in motion: {crowd.rstrip('.')}." if crowd else ""))
     beats = shot.get("beats") or []
     btxt = []
+    kind = kind_of(shot)
+    action = kind == "action"
     if mode in ("first_frame", "first_last"):
-        btxt.append("0-0.2 s: the frame is still, identical to the first frame.")
+        btxt.append("The clip starts exactly on the first frame." if action else
+                    "0-0.2 s: the frame is still, identical to the first frame.")
+        if action:
+            btxt.append("Motion starts immediately, at full real-world speed, with weight and momentum; "
+                        "no slow motion.")
     if beats:
         for b in beats if not short else beats[:3]:
             btxt.append(f"{b.get('t', '')} s: {b.get('do', '')}.")
     elif shot.get("action"):
-        btxt.append(shot["action"])
+        btxt.append(shot["action"].rstrip(".") + ".")
     if shot.get("screen_direction"):
         btxt.append(f"Direction in frame: {shot['screen_direction']}.")
     if mode == "first_last":
-        btxt.append("Last 0.3 s: everyone holds still; the frame matches the last frame exactly.")
-    else:
-        btxt.append("Last 0.3 s: everyone settles and holds still.")
+        btxt.append("The clip ends exactly on the last frame." if action else
+                    "Last 0.3 s: everyone holds still; the frame matches the last frame exactly.")
+    elif action:
+        btxt.append("The action is still moving at the last frame (we cut on the action); nobody stops or poses.")
+    elif kind != "establishing":
+        btxt.append("Last 0.3 s: everyone settles.")
     lines.append("[BEATS] " + " ".join(btxt))
     use_native = film.get("audio", {}).get("use_native_audio") and caps.native_audio
     spoken = [d for d in shot.get("dialogue") or [] if d.get("on_screen", True) and d.get("line")]
@@ -177,7 +211,7 @@ def video_prompt(proj: Project, shot: dict, caps: Capabilities, mode: str, short
                      f"Only {name} speaks; everyone else is silent. {shot.get('sound') or ''} No music.")
     else:
         snd = shot.get("sound") or "quiet room tone"
-        lines.append(f"[SOUND] Only {snd}. Nobody speaks. No music.")
+        lines.append(f"[SOUND] Only {snd}. Nobody speaks. No music, no cheering, no applause.")
     lines.append("[CONSTRAINTS] Only the people and objects in the first frame appear, the whole time; faces, "
                  "bodies and clothes stay the same; one continuous shot; a clean picture with no text, "
                  "subtitles or watermark." if mode != "text" else
@@ -198,4 +232,6 @@ def compile_shot(proj: Project, shot: dict, caps: Capabilities) -> dict:
             "keyframe": keyframe_prompt(proj, shot), "endframe": keyframe_prompt(proj, shot, end=True),
             "video": use, "video_full": full, "video_short": short, "refs": [str(r) for r in refs],
             "negative": "text, subtitles, watermark, extra limbs, extra people, deformed hands, scene cut"
-            + (", background music, musical score, soundtrack, singing" if caps.native_audio else "")}
+            + (", background music, musical score, soundtrack, singing, cheering crowd, applause, laughter"
+               if caps.native_audio else "")
+            + (", people standing still, posing, spectators watching" if kind_of(shot) == "action" else "")}

@@ -15,7 +15,12 @@ import numpy as np
 
 from . import vision
 from .project import Project
+from .story import TRAVEL, kind_of, text_of
 from .util import media_duration
+
+# Mean absolute frame difference (0-255 at 64x36, 4 fps). Kurukshetra test: frozen bow draws 1.2-1.9,
+# "charges" whose chariot barely moved ~6 (camera motion) -> also check subject travel.
+ACTION_MOTION = 4.0
 
 
 def check_take(proj: Project, take: dict, shot: dict) -> dict:
@@ -58,8 +63,18 @@ def check_take(proj: Project, take: dict, shot: dict) -> dict:
             diffs = [float(np.abs(vision.gray(frames[i], (64, 36)) - vision.gray(frames[i + 1], (64, 36))).mean())
                      for i in range(len(frames) - 1)]
             metrics["motion"] = round(float(np.mean(diffs)), 2)
+            sal0, sal1 = vision.saliency(frames[0]), vision.saliency(frames[-1])
+            metrics["travel"] = round(((sal1["cx"] - sal0["cx"]) ** 2 + (sal1["cy"] - sal0["cy"]) ** 2) ** 0.5, 3)
+            kind = kind_of(shot)
             if metrics["motion"] < 0.4:
                 issues.append(("warn", "almost no motion: reads as a still", "add a moving element or a camera move"))
+            elif kind == "action" and metrics["motion"] < ACTION_MOTION:
+                issues.append(("warn", f"action shot barely moves (motion {metrics['motion']} < {ACTION_MOTION}): "
+                               "it will read as posing", "re-render shorter, with first_last frames, or a moving camera"))
+            if kind == "action" and TRAVEL.search(text_of(shot)) and metrics["travel"] < 0.04 \
+                    and shot.get("movement") in ("static", None, ""):
+                issues.append(("warn", "travel shot: the subject stays in the same place in frame",
+                               "use first_last with an end frame where the subject has moved, or track with the camera"))
             s0, s1 = vision.sharpness(frames[0]), float(np.median([vision.sharpness(f) for f in frames[1:4]]))
             if s1 > 0 and s0 > s1 * 2.5:
                 issues.append(("info", "first frame much sharper than the rest", "drop the first frame in assembly"))

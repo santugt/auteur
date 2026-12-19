@@ -1,4 +1,22 @@
-# Example: Day Seventeen, Karna and Arjuna (made for real, 2026-12-19)
+# Example: Day Seventeen, Karna and Arjuna
+
+## v2 script (current direct.py): made to make sense first
+
+The first cut (v1, below) looked like a comedy: a ring of spectators, no shot of both fighters together,
+chariots that did not travel, frozen archers, no payoffs, cheering audio. `direct.py` is now rewritten
+around the new story and staging tools:
+
+- 9 beats, each caused by the one before: war -> approach -> duel -> serpent (crown gone) -> wheel (Karna
+  on foot) -> plea -> reply -> anjalika -> fall.
+- A blocking map in metres: Arjuna west, Karna east, 800 m -> 320 m -> 80 m apart; sun in the west behind
+  Arjuna; both armies fighting at the ends of the field; Krishna and Shalya ride the chariots.
+- 19 shots, 60 s, action shots 2-4 s: geography first (both chariots in one wide), then cross-cut singles
+  with matching screen direction, every release followed by flight and impact, the battle always raging.
+- `auteur story` and `auteur lint` report 0 errors (the only warnings are "no approved sheet yet").
+
+Not rendered yet: about $15-20 on Vertex.
+
+## v1 (made for real, 2026-12-19)
 
 A 64-second, 11-shot battle scene from the Mahabharata (Karna Parva, day 17 of the Kurukshetra war),
 directed by Claude and produced with Auteur on Google Vertex AI.
@@ -18,8 +36,8 @@ Recreate (needs a Vertex key; see docs/PROVIDERS.md):
 auteur init kurukshetra --title "Day Seventeen: Karna and Arjuna" && cd kurukshetra
 cp ../examples/providers.example.yaml auteur.providers.yaml   # set project id, use the vertex_* profiles
 auteur use llm vertex_text; auteur use vlm vertex_text; auteur use image vertex_image; auteur use video vertex_veo
-python3 ../examples/kurukshetra/direct.py .     # writes the bible, the scene and the 11 shots
-auteur check && auteur lint && auteur estimate
+python3 ../examples/kurukshetra/direct.py .     # writes the bible, the scene (beats + staging) and the 19 shots
+auteur check && auteur story && auteur lint && auteur estimate
 auteur approve plan; auteur approve keyframes --limit 3; auteur approve video --limit 18
 auteur sheets --candidates 2 && auteur keyframes --candidates 2 && auteur render && auteur assemble --burn-subs
 ```

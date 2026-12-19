@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, analyze, assemble, audio, continuity, cost, generate, lint, pipeline, prompts, writer
+from . import __version__, analyze, assemble, audio, continuity, cost, generate, lint, pipeline, prompts, staging, story, writer
 from .project import Project
 from .providers import Registry
 from .util import AuteurError, read_yaml
@@ -62,13 +62,21 @@ def main(argv=None):
     s.add_argument("profile")
 
     s = sub.add_parser("write", help="writers' room stages")
-    s.add_argument("stage", choices=["treatment", "bible", "scenes", "shots", "import"])
+    s.add_argument("stage", choices=["treatment", "bible", "scenes", "staging", "shots", "import"])
     s.add_argument("arg", nargs="?", help="idea text (treatment), scene id (shots), file (import)")
     s.add_argument("--replace", action="store_true")
 
     s = sub.add_parser("check", help="continuity check (facts, numbers, names, references)")
     s.add_argument("--llm", action="store_true", help="also extract facts with the LLM")
     s.add_argument("--text", help="extra text file to include (e.g. a transcript)")
+
+    s = sub.add_parser("story", help="story and cutting logic: beats shown, cause before effect, payoffs (free)")
+    s.add_argument("--json", action="store_true")
+    sub.add_parser("sense", help="LLM watches the shot list as a first-time viewer: confusing or comic moments")
+    s = sub.add_parser("review", help="vision model reviews the storyboard (keyframes) or the rendered cut")
+    s.add_argument("--cut", action="store_true", help="review rendered takes (first/mid/last frames) instead")
+    s = sub.add_parser("stage", help="show a shot's staging: camera, who is frame left/right, distances")
+    s.add_argument("shot")
 
     s = sub.add_parser("prompt", help="show compiled prompts for a shot")
     s.add_argument("shot")
@@ -211,9 +219,32 @@ def _dispatch(a):
             out(writer.write_scenes(proj, reg))
         elif a.stage == "import":
             out(writer.import_screenplay(proj, Path(a.arg).read_text(encoding="utf-8")))
+        elif a.stage == "staging":
+            ids = [a.arg] if a.arg else [s["id"] for s in proj.list("scene")]
+            out({sid: writer.plan_staging(proj, reg, sid, replace=a.replace) for sid in ids}, True)
         elif a.stage == "shots":
             ids = [a.arg] if a.arg else [s["id"] for s in proj.list("scene")]
             out({sid: writer.plan_shots(proj, reg, sid, replace=a.replace) for sid in ids})
+        return 0
+    if a.cmd == "story":
+        rep = story.check_story(proj)
+        if a.json:
+            out(rep, True)
+        else:
+            _print_issues(rep["issues"])
+            print(f"\n{rep['counts']}")
+        return 1 if rep["counts"]["error"] else 0
+    if a.cmd in ("sense", "review"):
+        rep = story.sense_check(proj, reg) if a.cmd == "sense" else story.review(proj, reg, cut=a.cut)
+        print(f"score {rep.get('score')}/5: {rep.get('summary', '')}")
+        for i in rep.get("issues") or []:
+            print(f"  [{i.get('severity', '?')}] {i.get('shot', '')}: {i.get('problem', '')}\n      fix: {i.get('fix', '')}")
+        if rep.get("sheet"):
+            print(f"sheet: {rep['sheet']}")
+        return 0
+    if a.cmd == "stage":
+        geo = staging.describe(proj, proj.get("shot", a.shot))
+        out(geo or "no staging for this shot's scene (add scene.staging; see auteur/staging.py)", True)
         return 0
     if a.cmd == "check":
         extra = Path(a.text).read_text(encoding="utf-8") if a.text else None

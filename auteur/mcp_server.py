@@ -42,12 +42,19 @@ TOOLS = {
     "put": _s("Create or update an entity (merged over the current one). Use it to edit shots, characters, "
               "the style lock (kind=film) etc.", kind=STR("film|character|location|prop|scene|shot"),
               data={"type": "object", "description": "fields to set; include id to update"}),
-    "write": _s("Writing stages: treatment (needs idea), bible, scenes, shots (optional scene id), import "
-                "(screenplay file path).", stage=STR("treatment|bible|scenes|shots|import"),
+    "write": _s("Writing stages: treatment (needs idea), bible, scenes, staging (beats + blocking map, optional scene id), shots (optional scene id), import "
+                "(screenplay file path).", stage=STR("treatment|bible|scenes|staging|shots|import"),
                 arg=STR("idea / scene id / file path", True), replace=BOOL("replace existing shots")),
     "check": _s("Continuity check: number-fact conflicts, name drift, cast, references.",
                 llm=BOOL("also run the LLM fact ledger"), text_file=STR("extra text file to check", True)),
-    "lint": _s("Lint every shot prompt against the field failure rules (L01-L25)."),
+    "lint": _s("Lint every shot (L01-L29, including cut rules: axis jumps, side swaps, travel) plus story rules S01-S08."),
+    "story": _s("Story and cutting logic (free): every beat shown, cause before effect, released things land, "
+                "opponents seen together before singles, short action, no spectators."),
+    "sense": _s("An LLM reads beats + shots with computed staging as a first-time viewer; returns score and issues."),
+    "review": _s("A vision model reviews the storyboard (keyframes) or, with cut=true, the rendered takes.",
+                 cut=BOOL("review rendered takes instead of keyframes")),
+    "stage": _s("Staging of one shot: camera position, who is frame left/right, distances, background, sun.",
+                shot=STR("shot id")),
     "prompt": _s("Compile the exact keyframe and video prompts, mode and reference images for a shot.",
                  shot=STR("shot id")),
     "estimate": _s("Cost estimate per shot and total, spent so far and remaining budget."),
@@ -130,12 +137,23 @@ class Session:
             if st == "import":
                 return writer.import_screenplay(proj, Path(arg).read_text(encoding="utf-8"))
             ids = [arg] if arg else [s["id"] for s in proj.list("scene")]
+            if st == "staging":
+                return {sid: writer.plan_staging(proj, reg, sid) for sid in ids}
             return {sid: writer.plan_shots(proj, reg, sid, replace=a.get("replace", False)) for sid in ids}
         if name == "check":
             extra = Path(a["text_file"]).read_text(encoding="utf-8") if a.get("text_file") else None
             return continuity.check(proj, reg, use_llm=a.get("llm", False), extra_text=extra)
         if name == "lint":
             return lint.lint_all(proj, reg.for_role(film, "video").caps)
+        if name == "story":
+            from . import story
+            return story.check_story(proj)
+        if name in ("sense", "review"):
+            from . import story
+            return story.sense_check(proj, reg) if name == "sense" else story.review(proj, reg, a.get("cut", False))
+        if name == "stage":
+            from . import staging
+            return staging.describe(proj, proj.get("shot", a["shot"])) or "no staging for this scene"
         if name == "prompt":
             return prompts.compile_shot(proj, proj.get("shot", a["shot"]), reg.for_role(film, "video").caps)
         if name == "estimate":

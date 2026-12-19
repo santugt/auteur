@@ -63,6 +63,7 @@ def assemble(proj: Project, out_name: str = "cut", final: bool = False, burn_sub
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     use_native = bool(film.get("audio", {}).get("use_native_audio"))
+    shots_by_id = {x["id"]: x for x in proj.list("shot")}
 
     # 1. conform every clip: same size, fps, codec, stereo audio track, exact length (hold last frame if short)
     clips = []
@@ -73,7 +74,10 @@ def assemble(proj: Project, out_name: str = "cut", final: bool = False, burn_sub
         vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps}"
               + (f",tpad=stop_mode=clone:stop_duration={e['hold']}" if e["hold"] > 0 else "") + ",format=yuv420p")
         args = ["-ss", f"{e['in']}", "-t", f"{e['duration']}", "-i", str(src)]
-        if use_native and has_audio(src):
+        policy = film.get("audio", {}).get("native_policy", "all")
+        sh_e = shots_by_id.get(e["shot"], {})
+        keep = policy == "all" or (policy == "dialogue_only" and sh_e.get("dialogue"))
+        if use_native and keep and has_audio(src):
             af = f"volume={native_audio_gain},apad,atrim=0:{total},aresample=48000"
             args += ["-filter_complex", f"[0:v]{vf}[v];[0:a]{af}[a]", "-map", "[v]", "-map", "[a]"]
         else:
@@ -125,7 +129,8 @@ def assemble(proj: Project, out_name: str = "cut", final: bool = False, burn_sub
             raise AuteurError(f"music file not found: {music}")
         inputs += ["-stream_loop", "-1", "-i", str(mpath)]
         mi = len(lines) + 1
-        filt.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.35,atrim=0:{total_dur}[mus]")
+        mvol = 10 ** (float(film.get("audio", {}).get("music_db", -14.0)) / 20)
+        filt.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume={mvol:.3f},atrim=0:{total_dur}[mus]")
         if lines:
             filt.append("[dlg]asplit=2[dlg1][dlgsc]")
             mix[-1] = "[dlg1]"
@@ -133,6 +138,16 @@ def assemble(proj: Project, out_name: str = "cut", final: bool = False, burn_sub
             mix.append("[duck]")
         else:
             mix.append("[mus]")
+    amb = film.get("audio", {}).get("ambience")
+    if amb:
+        apath = proj.path(amb)
+        if not apath or not apath.exists():
+            raise AuteurError(f"ambience file not found: {amb}")
+        ai = inputs.count("-i")
+        inputs += ["-stream_loop", "-1", "-i", str(apath)]
+        avol = 10 ** (float(film.get("audio", {}).get("ambience_db", -20.0)) / 20)
+        filt.append(f"[{ai}:a]aresample=48000,aformat=channel_layouts=stereo,volume={avol:.3f},atrim=0:{total_dur}[amb]")
+        mix.append("[amb]")
     lufs = film.get("audio", {}).get("loudness_lufs", -16.0)
     filt.append("".join(mix) + f"amix=inputs={len(mix)}:normalize=0,loudnorm=I={lufs}:TP=-1.5:LRA=11[aout]")
     out_dir = proj.root / "renders"

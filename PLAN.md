@@ -125,7 +125,23 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 
 - [ ] Music role: one score per film (Lyria on Vertex or a file), duck native clip audio under it
 - [ ] Prop sheets (chariots, weapons) so props stay consistent like characters
-- [ ] next_actions: skip the voice gate when native audio covers every line
+- [x] next_actions: skip the voice gate when native audio covers every line
+- [x] Story logic (`auteur/story.py`): scene beats with cause -> effect and visible state changes; rules S01-S08
+      (beat never shown, effect before cause, shot serving no beat, no shared two-shot before cutting to sides,
+      action scene without blocking map, release without payoff, action clip > 4.5 s, spectators); `auteur sense`
+      (LLM: does a first-time viewer understand it?), `auteur review [--cut]` (VLM on the storyboard / the cut)
+- [x] Staging (`auteur/staging.py`): blocking map per scene in metres (axis of action, side, sun bearing,
+      landmarks, positions per beat, riders `on:` vehicles); per-shot camera (auto on the right side of the line,
+      `behind:<id>` for over-the-shoulder, or explicit); computed frame left/right, distance, facing, what is in
+      the background and where the sun falls go into every keyframe and video prompt; `from_beat` for shots
+      that show a change; `auteur stage <shot>`
+- [x] Cut lint L26-L29 (180-degree axis jump, side swap, travel shot without end frame, static close action)
+- [x] Action prompts: motion from frame one at full speed, cut on the action (no "everyone settles"),
+      background always in motion, no spectators; QC raises motion threshold for action and checks travel
+- [x] Sound policy: `audio.native_policy` all|dialogue_only|none, ambience bed, music level; no cheering
+- [x] Pipeline: plans staging before shots; a storyboard review stage after keyframes stops on a low score
+- [ ] Re-shoot examples/kurukshetra with the new staging (passes story + lint with 0 errors; needs ~$15-20 approval)
+- [ ] End frames generated from the NEXT beat's staging (today: from the shot's beat text)
 
 ## Status log (append one line per session)
 
@@ -134,3 +150,4 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 - 2026-12-19 session 1c: MCP server (self-contained stdio, 22 tools, approve only with AUTEUR_MCP_ALLOW_APPROVE=1), studio (web board), Claude Code skill, 18 example profiles, lighthouse example, 17 pytest tests passing, README, CI. Checklist v0.1 complete. GitHub push blocked (Claude GitHub App not installed on santugt/auteur); all commits are local until the user fixes access.
 - 2026-12-19 session 1d: Vertex AI provider added and verified live (gemini-3.5-flash-lite, gemini-3.1-flash-image, veo-3.1-fast-generate-001): real script, sheets, keyframe and a Veo shot that passed QC, $0.72. Fixed Gemini maxOutputTokens and bare-list JSON replies. See docs/PROVIDERS.md. Next: render the rest of a short real film; test other vendors when keys arrive.
 - 2026-12-19 session 1e: production test, 64 s Karna vs Arjuna scene on Vertex (examples/kurukshetra), $12.16. Consistent characters, exact native dialogue. Found: Veo adds music per clip, letterbox from 'widescreen', prop drift, voice gate shown for native audio. Added patient 429 retries and music in the negative prompt.
+- 2026-12-19 session 1f: user said the Kurukshetra cut 'looks like comedy, no connection, distance'. Root causes: no story beats, no blocking map, arena of spectators, frozen action, no payoffs, cheering audio. Built story.py (S01-S08, sense, review), staging.py (metres, axis, side, sun, riders, from_beat), cut lint L26-L29, action prompts/QC, sound policy, review stage. examples/kurukshetra rewritten: 9 beats, 19 shots, 60 s, 0 errors. 27 tests pass. Next: re-shoot on approval.

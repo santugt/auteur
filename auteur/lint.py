@@ -135,11 +135,57 @@ def lint_film(proj: Project) -> list[dict]:
     return out
 
 
-def lint_all(proj: Project, caps: Capabilities) -> dict:
-    res = {"film": lint_film(proj), "shots": {}}
-    prev, seen = None, set()
+def lint_cuts(proj: Project, caps: Capabilities) -> dict[str, list[dict]]:
+    """Rules about how consecutive shots connect in space (needs scene.staging)."""
+    from . import staging
+    from .story import TRAVEL, kind_of, text_of
+    out: dict[str, list[dict]] = {}
+    prev, prev_geo = None, None
     for sh in proj.list("shot"):
-        res["shots"][sh["id"]] = lint_shot(proj, sh, caps, prev, seen)
+        items = []
+        geo = staging.describe(proj, sh)
+        if prev is not None and prev.get("scene") == sh.get("scene") and geo and prev_geo:
+            link = (sh.get("link") or {}).get("type")
+            if geo["side"] and prev_geo["side"] and geo["side"] != prev_geo["side"] \
+                    and not geo["on_axis"] and not prev_geo["on_axis"] and link != "cross_axis":
+                items.append(_issue("L26-axis-jump", "error",
+                                    f"Camera jumps the line of action from the {prev_geo['side']} side to the "
+                                    f"{geo['side']} side: left and right flip for the audience.",
+                                    "Keep the camera on the established side, or pass through an on-axis shot, "
+                                    "or set link.type: cross_axis on a shot where the camera visibly moves across."))
+            for k, f in geo["frame"].items():
+                pf = prev_geo["frame"].get(k)
+                if not pf or k not in (sh.get("characters") or []) or k not in (prev.get("characters") or []):
+                    continue
+                sides = {f["where"], pf["where"]}
+                if sides == {"frame left", "frame right"}:
+                    items.append(_issue("L27-side-swap", "warn", f"{k} is {pf['where']} in the previous shot and "
+                                        f"{f['where']} here.", "Keep each character on their side of frame across the cut."))
+        if TRAVEL.search(text_of(sh)) and sh.get("mode") in ("first_frame", "auto") and "first_last" in caps.modes \
+                and not sh.get("endframe"):
+            items.append(_issue("L28-travel-no-end", "warn",
+                                "Travel shot with only a start frame: video models tend to keep the subject in place.",
+                                "Use mode first_last with an end frame where the subject has really moved "
+                                "(auteur keyframes --end), or keep the shot to 2-3 s."))
+        if kind_of(sh) == "action" and sh.get("movement") == "static" and sh.get("framing") in ("medium_close", "close"):
+            items.append(_issue("L29-static-action-close", "info",
+                                "Close, locked-off action: often reads as posing.",
+                                "Add handheld or a short push, or widen so the action has room to move."))
+        out[sh["id"]] = items
+        prev, prev_geo = sh, geo
+    return out
+
+
+def lint_all(proj: Project, caps: Capabilities) -> dict:
+    from .story import check_story
+    res = {"film": lint_film(proj), "shots": {}}
+    story = check_story(proj)
+    res["film"] += [i for i in story["issues"] if not i.get("shot")]
+    prev, seen = None, set()
+    cuts = lint_cuts(proj, caps)
+    for sh in proj.list("shot"):
+        res["shots"][sh["id"]] = lint_shot(proj, sh, caps, prev, seen) + cuts.get(sh["id"], []) + \
+            [{k: v for k, v in i.items() if k != "shot"} for i in story["issues"] if i.get("shot") == sh["id"]]
         prev = sh
     res["counts"] = {sev: sum(1 for v in res["shots"].values() for i in v if i["severity"] == sev)
                      + sum(1 for i in res["film"] if i["severity"] == sev) for sev in ("error", "warn", "info")}

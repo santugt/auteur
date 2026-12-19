@@ -174,6 +174,34 @@ def import_screenplay(proj: Project, text: str) -> list[str]:
     return _save_scenes(proj, scenes)
 
 
+def plan_staging(proj: Project, reg: Registry, scene_id: str, replace: bool = False) -> dict:
+    """Story logic + blocking map for a scene: the beats (cause -> effect, visible state changes) and where
+    everyone is at each beat, in metres. Shots are planned from this, so cuts add up to one space."""
+    scene = proj.get("scene", scene_id)
+    if scene.get("beats") and scene.get("staging") and not replace:
+        return {"beats": scene["beats"], "staging": scene["staging"]}
+    ids = ", ".join(list(proj.characters()) + list(proj.props()))
+    schema = ('{"beats":[{"id":"short_id","what":"what the audience must see happen","cause":"<earlier beat id or null>",'
+              '"sets":{"<visible state>":"<new value>"}}],'
+              '"staging":{"axis":["<id A>","<id B>"],"side":"left","sun":<compass bearing of the sun or null>,'
+              '"landmarks":{"<what is seen far away in that direction>":[x,y]},'
+              '"beats":{"<beat id>":{"<id>":{"at":[x,y],"facing":"<id or bearing>"},"<rider id>":{"on":"<vehicle id>"}}}}}')
+    prompt = (f"{bible_text(proj)}\n\nSCENE TEXT:\n{scene['text']}\n\nENTITY IDS: {ids}\n\n"
+              "First make the story logic: the chain of beats a first-time viewer must understand, each caused by an "
+              "earlier one, with any visible state change (a crown knocked off, a wheel stuck). Then block it: a "
+              "top-down map in metres (x east, y north) giving every character and vehicle a position and facing at "
+              "each beat, realistic distances (archers in chariots fight at 30-150 m; a conversation is 1-3 m), "
+              "the line of action between the two opposing sides, the sun direction, and what lies in the distance "
+              f"in each direction. JSON: {schema}")
+    data = _ask_json(reg, proj.film, "staging", prompt, "You are a director and a story editor. The film must make "
+                     "sense first; then it must be staged so every cut keeps the geography.")
+    scene["beats"] = data.get("beats") or []
+    scene["staging"] = data.get("staging") or {}
+    proj.put("scene", scene)
+    proj.log("write", stage="staging", scene=scene_id, beats=len(scene["beats"]))
+    return {"beats": scene["beats"], "staging": scene["staging"]}
+
+
 def plan_shots(proj: Project, reg: Registry, scene_id: str, replace: bool = False) -> list[str]:
     film = proj.film
     scene = proj.get("scene", scene_id)
@@ -188,20 +216,32 @@ def plan_shots(proj: Project, reg: Registry, scene_id: str, replace: bool = Fals
               '"props":["<prop ids>"],"camera_parent":<index of an earlier wider shot of the same space or null>,'
               '"screen_direction":"","composition":"","action":"one or two main actions",'
               '"beats":[{"t":"0-2","do":""}],"dialogue":[{"speaker":"<char id>","line":"","on_screen":true}],'
-              '"narration":null,"sound":"only sounds whose cause is visible"}]}')
+              '"narration":null,"sound":"only sounds whose cause is visible","beat":"<beat id>",'
+              '"kind":"establishing|action|reaction|dialogue|insert|drama","crowd":"background people, always busy",'
+              '"link":{"to":<index of the shot this one answers or null>,"type":"cause|match_action|reverse|eyeline"}}]}')
+    beats = scene.get("beats") or []
+    beat_txt = ("STORY BEATS (every one must be seen, in this order):\n" +
+                "\n".join(f"- {b.get('id')}: {b.get('what')}" for b in beats) + "\n\n") if beats else ""
     prompt = (f"{bible_text(proj)}\n\nSCENE_ID: {scene_id}\nLOCATION_ID: {scene.get('location') or ''}\n"
-              f"CHARACTER_IDS: {', '.join(scene.get('characters') or [])}\n\nSCENE TEXT:\n{scene['text']}\n\n"
+              f"CHARACTER_IDS: {', '.join(scene.get('characters') or [])}\n\nSCENE TEXT:\n{scene['text']}\n\n{beat_txt}"
               f"Break this scene into shots for an AI video model. JSON: {schema}\n"
               "Rules: 3-8 s per shot; change the angle every shot; something always moves; a camera move needs a "
               "reason; one line of dialogue per shot at most; the first shot of a space is a wide establishing "
               "shot (camera_parent null) and closer shots point camera_parent at it; write beats second by second; "
-              "say screen directions in frame terms (frame left/right).")
+              "say screen directions in frame terms (frame left/right). Make it make sense: show both sides of a "
+              "conflict together in a wide shot before cutting to singles; when something is thrown or fired, the "
+              "next shot shows it flying or landing (link to the release shot); action shots are 2-4 s and end on "
+              "the action, never on a pose; people in the background keep doing their own thing, never stand and "
+              "watch like an audience.")
     data = _ask_json(reg, film, "shots", prompt, "You are a director and cinematographer.\n" + STYLE_RULES)
     chars, locs, props = proj.characters(), proj.locations(), proj.props()
     ids: list[str] = []
     for i, sh in enumerate(data.get("shots", [])):
         parent = sh.get("camera_parent")
-        shot = {**{k: v for k, v in sh.items() if k != "camera_parent"},
+        link = sh.get("link") or {}
+        if isinstance(link.get("to"), int):
+            link = {**link, "to": ids[link["to"]] if 0 <= link["to"] < len(ids) else None}
+        shot = {**{k: v for k, v in sh.items() if k not in ("camera_parent", "link")}, "link": link if link.get("to") else {},
                 "scene": scene_id, "order": i + 1,
                 "characters": [c for c in (_resolve(x, chars) for x in sh.get("characters", [])) if c],
                 "location": _resolve(sh.get("location"), locs) or scene.get("location"),

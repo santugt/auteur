@@ -25,7 +25,10 @@ auteur studio                    # web board at http://127.0.0.1:8765
 | Locations change | Location plates reused in every shot there; reverse angles reuse the parent shot's frame (camera tree) |
 | Voices change | One `voice.bible` + one locked voice id per character per TTS model; narration never goes to a face |
 | Story facts drift ("12 vs 16 years ago", Talu/Taru) | `auteur check`: number-fact conflicts, name drift, cast and reference checks, optional LLM fact ledger |
-| Prompts that models get wrong | `auteur lint`: 25 rules from field failure tables (one action per shot, frame-left/right, no on-screen text, line length vs duration, mode support, prompt limits...) |
+| Scenes that don't make sense | `auteur story`: every scene is a chain of **beats** (cause -> effect, visible state changes); every beat must be seen, effects never before causes, a shot of both sides before cutting to singles, every arrow released lands on screen. `auteur sense` asks an LLM whether a first-time viewer follows it |
+| Distance and direction drift ("no connection") | **Staging**: a blocking map in metres per scene (axis of action, positions per beat, sun, landmarks). Each shot's camera is placed on the right side of the line and the prompt gets computed geometry: who is frame left/right, how far apart, who they face, what is behind them. Cut lint catches 180-degree jumps and side swaps |
+| Action that floats or freezes | Action shots 2-4 s, motion from frame one at full speed, cut on the action, background always fighting (no spectators); QC flags frozen action and travel shots that do not travel |
+| Prompts that models get wrong | `auteur lint`: 29 prompt and cut rules plus 8 story rules from field failure tables (one action per shot, frame-left/right, no on-screen text, line length vs duration, mode support, prompt limits...) |
 | Morphing between keyframes | `auteur risk`: transition risk from saliency, exposure and layout; add a bridge shot when it is high |
 | Bad takes slip into the cut | `auteur qc`: duration, hidden cuts, drift from the keyframe, colour drift, frozen motion |
 | Surprise bills | Estimate per shot from each model's prices; budget and per-gate limits enforced before every paid call; cached takes never re-billed |
@@ -59,7 +62,9 @@ always `${ENV_VAR}` references; nothing secret is written to the project.
 ```
 auteur init | providers list/test/show | use <role> <profile>
 auteur write treatment "<idea>" | bible | scenes | shots [scene] | import script.fountain
-auteur check [--llm] | lint | prompt <shot> | estimate
+auteur check [--llm] | story | sense | lint | stage <shot> | prompt <shot> | estimate
+auteur write staging [scene]                            # beats + blocking map (before shots)
+auteur review [--cut]                                   # VLM reads the storyboard / the cut as a viewer
 auteur approve plan|keyframes|video|voice [--limit USD] | revoke <gate>
 auteur sheets | pick <char_/loc_/shot_ id> <take> [--end] | keyframes [--end] | risk
 auteur render [--takes N] [--final] | qc | select <shot> <take>

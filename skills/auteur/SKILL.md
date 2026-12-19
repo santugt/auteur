@@ -17,13 +17,21 @@ You are the director: you plan, check and decide; the models only render. Run `a
    accent, delivery) and later a locked voice id per TTS profile. Every location gets lighting.
 4. **Check**: `auteur check` (add `--llm` for the fact ledger). Fix every error: number conflicts
    ("12 vs 16 years ago"), name drift (Talu/Taru), unused or missing cast. Story errors cost nothing now.
-5. **Shots**: `auteur write shots` then `auteur lint`. Fix all lint errors (L01-L25): one main action per
+5. **Make it make sense, then direct it**: `auteur write staging` gives each scene its beats (what the
+   audience must see, each caused by the one before, with visible state changes) and a blocking map in metres
+   (axis of action, side, sun, landmarks, positions per beat). `auteur story` must show no errors and
+   `auteur sense` should say a first-time viewer follows it. Real distances: chariot archers 30-150 m apart,
+   talk 1-3 m. Battles rage in the background; nobody watches (no arena).
+   Then **shots**: `auteur write shots` then `auteur lint`. Every shot names its `beat`; open with a shot showing
+   both sides before singles; keep the camera on one side of the line (`auteur stage <shot>` shows where
+   everyone lands in frame); action shots 2-4 s; every release is followed by flight/impact (`link: cause`);
+   a shot that shows a change sets `from_beat`. Fix all lint errors (L01-L29, S01-S08): one main action per
    shot, explicit screen direction ("frame left"), no on-screen text, narration never on a face, ≤2 people
    talking, camera move matches duration.
 6. **Estimate and gate**: `auteur estimate`. Show the user the total. The user approves:
    `auteur approve plan`, then per stage `auteur approve keyframes|video|voice --limit <usd>`.
 7. **References**: `auteur sheets` (character sheets, location plates), then `auteur pick char_x <take>`.
-8. **Keyframes**: `auteur keyframes` (N candidates, the VLM judge picks; override with `auteur pick shot_x <take>`).
+8. **Keyframes**, then `auteur review` (VLM reads the storyboard as a viewer; fix anything under 3/5): `auteur keyframes` (N candidates, the VLM judge picks; override with `auteur pick shot_x <take>`).
    `auteur keyframes --end` + `auteur risk` for first-last shots: risk > 0.5 → add a bridge shot or simplify.
 9. **Render**: `auteur render` (draft) → `auteur qc` → re-render failures with the fix QC names →
    `auteur select`. `--final` only after the user likes the draft cut.

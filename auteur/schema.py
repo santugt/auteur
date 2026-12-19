@@ -24,7 +24,10 @@ FILM = {
     "providers": {               # role -> profile name in auteur.providers.yaml
         "llm": "mock", "vlm": "mock", "image": "mock", "video": "mock", "tts": "mock", "lipsync": None,
     },
-    "audio": {"use_native_audio": False, "music": None, "loudness_lufs": -16.0},
+    # native_policy: which clips keep the video model's own sound: all | dialogue_only | none.
+    # ambience: a sound-bed file looped under the whole cut (battle, rain, room tone).
+    "audio": {"use_native_audio": False, "native_policy": "all", "music": None, "music_db": -14.0,
+              "ambience": None, "ambience_db": -20.0, "loudness_lufs": -16.0},
     "subtitles": True,
 }
 
@@ -60,6 +63,11 @@ SCENE = {
     "id": "", "order": 0, "title": "", "location": None, "time_of_day": "",
     "characters": [], "summary": "", "text": "",      # screenplay text of the scene
     "facts": [],                 # extracted continuity facts
+    # Story logic: the chain of events the audience must understand, in order.
+    # [{"id": "release", "what": "Arjuna looses the arrow", "cause": "plea", "sets": {"Karna": "struck"}}]
+    "beats": [],
+    # Blocking map (see auteur/staging.py): axis, side, sun, landmarks, positions per beat.
+    "staging": {},
 }
 
 SHOT = {
@@ -86,6 +94,12 @@ SHOT = {
     "selected_take": None,
     "status": "planned",         # planned | linted | keyframed | rendered | approved
     "notes": "",
+    "beat": None,                # scene beat this shot shows (story logic + staging positions)
+    "from_beat": None,           # first-frame positions come from this beat (a shot that shows a change happening)
+    "kind": None,                # establishing | action | reaction | dialogue | insert | drama (None = infer)
+    "camera": {},                # {"at": [x, y] | "behind:char_x" | "auto", "look": char_x | [x, y] | "midpoint"}
+    "link": {},                  # {"to": shot id, "type": "cause|match_action|reverse|eyeline|continues"}
+    "crowd": "",                 # background people, e.g. "soldiers fighting all around, none watching"
 }
 
 TAKE = {

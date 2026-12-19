@@ -118,13 +118,15 @@ class MockProvider(Provider):
         loc = self._field(prompt, "LOCATION_ID", "") or None
         scene_text = prompt.split("SCENE TEXT:", 1)[-1].split("Break this scene", 1)[0]
         lines = re.findall(r"(?m)^([A-Z][A-Z]+):\s*(.+)$", scene_text)
+        beat_ids = re.findall(r"(?m)^- (\w+):", prompt.split("STORY BEATS", 1)[-1]) if "STORY BEATS" in prompt else []
         shots = [{"framing": "wide", "movement": "slow_push_in", "duration": 5, "characters": chars,
                   "location": loc, "action": "Establish the space; the main character enters from frame left.",
                   "beats": [{"t": "0-2", "do": "the space is still, wind moves the dust"},
                             {"t": "2-5", "do": "the character steps in from frame left and stops at centre"}],
                   "composition": "subject on the left third, window light on the right",
                   "screen_direction": "enters from frame left, moves right",
-                  "sound": "wind against glass", "dialogue": []}]
+                  "sound": "wind against glass", "dialogue": [],
+                  "beat": beat_ids[0] if beat_ids else None, "kind": "establishing"}]
         for i, (who, line) in enumerate(lines[:3]):
             speaker = next((c for c in chars if who.lower() in c), chars[0] if chars else None)
             shots.append({"framing": "medium_close", "movement": "static", "duration": 4,
@@ -133,7 +135,14 @@ class MockProvider(Provider):
                           "action": f"{who.title()} speaks, holding still.",
                           "beats": [{"t": "0-4", "do": f"{who.title()} delivers the line, eyes on the other"}],
                           "composition": "face on the right third, background soft",
-                          "sound": "room tone", "dialogue": [{"speaker": speaker, "line": line, "on_screen": True}]})
+                          "sound": "room tone", "dialogue": [{"speaker": speaker, "line": line, "on_screen": True}],
+                          "beat": beat_ids[min(i + 1, len(beat_ids) - 1)] if beat_ids else None, "kind": "dialogue"})
+        seen = {sh.get("beat") for sh in shots}
+        for b in beat_ids:
+            if b not in seen:
+                shots.append({"framing": "medium", "movement": "static", "duration": 3, "characters": chars,
+                              "location": loc, "action": f"Both of them in frame: {b}.", "kind": "drama",
+                              "beats": [{"t": "0-3", "do": b}], "sound": "room tone", "dialogue": [], "beat": b})
         return {"scene": scene_id, "shots": shots}
 
     def _task_judge(self, prompt, images):
@@ -149,8 +158,18 @@ class MockProvider(Provider):
                 best, best_score = i, score
         return {"best": best, "scores": [], "reason": "mock judge: highest edge energy"}
 
+    def _task_staging(self, prompt, images):
+        ids = re.findall(r"\b(char_[a-z0-9_]+)", prompt.split("ENTITY IDS:", 1)[-1])
+        ids = list(dict.fromkeys(ids))[:2] or ["char_a", "char_b"]
+        a, b = (ids + ids)[:2]
+        return {"beats": [{"id": "meet", "what": "they face each other", "cause": None},
+                          {"id": "turn", "what": "one of them makes a choice", "cause": "meet"}],
+                "staging": {"axis": [a, b], "side": "left", "sun": 260,
+                            "beats": {"meet": {a: {"at": [-3, 0], "facing": b}, b: {"at": [3, 0], "facing": a}},
+                                      "turn": {a: {"at": [-2, 0], "facing": b}, b: {"at": [2, 0], "facing": a}}}}}
+
     def _task_review(self, prompt, images):
-        return {"verdict": "pass", "issues": []}
+        return {"verdict": "pass", "score": 4, "summary": "mock review: no real judgement", "issues": []}
 
     def _task_analyze(self, prompt, images):
         return {"shots": [{"description": f"reference frame {i}", "framing": "medium"} for i in range(len(images))]}
