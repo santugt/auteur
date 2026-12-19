@@ -28,3 +28,17 @@ What has been run for real, with what result. Update this after every live test.
   up to 8 times with jittered backoff (5 s doubling to 60 s; `AUTEUR_RATE_RETRIES` to change). This was the cause of
   the earlier "sheets made, plates and keyframe missing" run: the 429 error was printed but cut off by `tail`.
 - Throughput seen on 2026-12-19: about 1 image per 20-60 s with retries.
+
+## Production test 2026-12-19: 64 s battle scene (examples/kurukshetra)
+
+- Worked: character consistency across 11 shots from sheets + keyframes; Veo native dialogue word-for-word
+  (checked by transcription); burned subtitles; QC caught a +29 brightness drift (re-render fixed it).
+- Problems found:
+  1. Veo adds its own music to clips despite "No music." in the prompt, so the score changes at every cut.
+     Mitigation added: "background music, musical score, soundtrack, singing" in the negative prompt for
+     native-audio models. Needs a proper fix: a music role (one score for the cut, e.g. Lyria) and ducking Veo audio.
+  2. "widescreen" in the style lock made the image model add letterbox bars: say "full-frame 16:9, no black bars".
+  3. Small prop drift in wide shots (Karna's horses white instead of black in one shot): add prop sheets
+     (make_sheets does characters and locations only).
+  4. `status` suggests `approve voice` even when native audio already speaks every line.
+  5. Gemini flash-lite is not reliable as an audio judge (contradictory music verdicts).

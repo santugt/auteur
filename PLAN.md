@@ -123,9 +123,14 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 - [ ] Studio: edit shot fields and dialogue inline; drag to reorder; compare takes side by side
 - [ ] Long films: chapter/act level, character stage switching by scene, bible versioning
 
+- [ ] Music role: one score per film (Lyria on Vertex or a file), duck native clip audio under it
+- [ ] Prop sheets (chariots, weapons) so props stay consistent like characters
+- [ ] next_actions: skip the voice gate when native audio covers every line
+
 ## Status log (append one line per session)
 
 - 2026-12-19 session 1: analysis done, core modules (util → vision) written. Continuity verified on the real film transcript: catches "12 vs 16 years ago" and Talu/Taru/Tallu. Next: cost.py, then generate.py.
 - 2026-12-19 session 1b: cost, generate, qc, audio, assemble, analyze, pipeline, cli, pyproject done. Mock end-to-end `auteur run` makes a 31 s cut with dialogue, SRT, EDL in ~20 s. Next: mcp_server.py, studio, skill, examples, tests, README, CI.
 - 2026-12-19 session 1c: MCP server (self-contained stdio, 22 tools, approve only with AUTEUR_MCP_ALLOW_APPROVE=1), studio (web board), Claude Code skill, 18 example profiles, lighthouse example, 17 pytest tests passing, README, CI. Checklist v0.1 complete. GitHub push blocked (Claude GitHub App not installed on santugt/auteur); all commits are local until the user fixes access.
 - 2026-12-19 session 1d: Vertex AI provider added and verified live (gemini-3.5-flash-lite, gemini-3.1-flash-image, veo-3.1-fast-generate-001): real script, sheets, keyframe and a Veo shot that passed QC, $0.72. Fixed Gemini maxOutputTokens and bare-list JSON replies. See docs/PROVIDERS.md. Next: render the rest of a short real film; test other vendors when keys arrive.
+- 2026-12-19 session 1e: production test, 64 s Karna vs Arjuna scene on Vertex (examples/kurukshetra), $12.16. Consistent characters, exact native dialogue. Found: Veo adds music per clip, letterbox from 'widescreen', prop drift, voice gate shown for native audio. Added patient 429 retries and music in the negative prompt.

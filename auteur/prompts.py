@@ -197,4 +197,5 @@ def compile_shot(proj: Project, shot: dict, caps: Capabilities) -> dict:
     return {"mode": mode, "duration": caps.nearest_duration(float(shot.get("duration") or 5)),
             "keyframe": keyframe_prompt(proj, shot), "endframe": keyframe_prompt(proj, shot, end=True),
             "video": use, "video_full": full, "video_short": short, "refs": [str(r) for r in refs],
-            "negative": "text, subtitles, watermark, extra limbs, extra people, deformed hands, scene cut"}
+            "negative": "text, subtitles, watermark, extra limbs, extra people, deformed hands, scene cut"
+            + (", background music, musical score, soundtrack, singing" if caps.native_audio else "")}
