@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auteur Studio</title>
+<style>
+  :root { --bg:#111214; --panel:#1a1c1f; --line:#2a2d31; --text:#e7e7e4; --mute:#8d9096; --acc:#e0b354;
+          --ok:#5fb37c; --warn:#d9a441; --err:#d9634f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:16px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line);
+           position:sticky; top:0; background:var(--bg); z-index:5; }
+  h1 { font-size:18px; margin:0; font-weight:650; }
+  h1 small { color:var(--mute); font-weight:400; margin-left:8px; }
+  .meter { flex:1; min-width:200px; max-width:340px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--acc); }
+  .gates { display:flex; gap:6px; flex-wrap:wrap; }
+  button, .btn { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px;
+                 font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.on { border-color:var(--ok); color:var(--ok); }
+  button.primary { background:var(--acc); color:#1a1405; border-color:var(--acc); font-weight:600; }
+  nav { display:flex; gap:4px; padding:10px 20px 0; }
+  nav button { border-radius:6px 6px 0 0; border-bottom:none; }
+  nav button.active { background:var(--panel); border-color:var(--acc); }
+  main { padding:16px 20px 60px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .card .body { padding:10px 12px; }
+  .card h3 { font-size:14px; margin:0 0 4px; }
+  .media { aspect-ratio:16/9; background:#000; display:flex; align-items:center; justify-content:center; color:var(--mute); }
+  .media img, .media video { width:100%; height:100%; object-fit:contain; }
+  .meta { color:var(--mute); font-size:12px; }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); margin-right:4px; }
+  .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.warn { color:var(--warn); border-color:var(--warn); }
+  .pill.err { color:var(--err); border-color:var(--err); }
+  .issues { margin:6px 0 0; padding:0; list-style:none; font-size:12px; }
+  .issues li { padding:2px 0; } .issues .error { color:var(--err); } .issues .warn { color:var(--warn); } .issues .info { color:var(--mute); }
+  .thumbs { display:flex; gap:6px; overflow-x:auto; padding-top:6px; }
+  .thumbs img, .thumbs video { height:54px; border-radius:4px; border:2px solid transparent; cursor:pointer; }
+  .thumbs .sel { border-color:var(--acc); }
+  details { margin-top:6px; } summary { cursor:pointer; color:var(--mute); font-size:12px; }
+  pre { white-space:pre-wrap; font-size:12px; background:#0c0d0e; padding:8px; border-radius:6px; max-height:260px; overflow:auto; }
+  textarea, input { width:100%; background:#0c0d0e; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; }
+  #toast { position:fixed; bottom:16px; right:16px; background:var(--panel); border:1px solid var(--acc); padding:10px 14px;
+           border-radius:8px; display:none; max-width:420px; }
+  .empty { color:var(--mute); padding:30px; text-align:center; }
+  @media (max-width:600px) { .grid { grid-template-columns:1fr; } header { gap:10px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Auteur Studio</h1>
+  <div class="meter"><div class="meta" id="spend"></div><div class="bar"><i id="spendbar" style="width:0"></i></div></div>
+  <div class="gates" id="gates"></div>
+</header>
+<nav id="tabs"></nav>
+<main id="main"><div class="empty">Loading…</div></main>
+<div id="toast"></div>
+
+<script>
+const GATES = ["plan", "keyframes", "video", "voice"];
+const TABS = ["Shots", "Bible", "Script", "Cut", "Jobs"];
+let B = null, tab = localStorage.tab || "Shots";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const media = p => p ? "/media/" + encodeURI(p) : "";
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h);
+  t._h = setTimeout(() => t.style.display = "none", 4000); }
+
+async function post(url, body) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json", "X-Auteur":"1"}, body:JSON.stringify(body)});
+  const j = await r.json(); if (!r.ok) { toast(j.error || "failed"); throw new Error(j.error); } return j;
+}
+async function load() { B = await (await fetch("/api/board")).json(); render(); }
+
+function header() {
+  const st = B.status, pct = Math.min(100, 100 * st.spent_usd / (st.budget_usd || 1));
+  $("#title").innerHTML = esc(st.title) + `<small>${st.scenes} scenes · ${st.shots} shots · ${st.seconds}s</small>`;
+  $("#spend").textContent = `spent $${st.spent_usd.toFixed(2)} of $${st.budget_usd}`;
+  $("#spendbar").style.width = pct + "%";
+  $("#gates").innerHTML = GATES.map(g => `<button class="${st.approvals.includes(g) ? "on" : ""}" data-gate="${g}"
+     title="${st.approvals.includes(g) ? "approved: click to revoke" : "click to approve spend for this stage"}">
+     ${st.approvals.includes(g) ? "✓ " : ""}${g}</button>`).join("");
+  $("#gates").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    const g = b.dataset.gate;
+    if (st.approvals.includes(g)) await post("/api/revoke", {gate:g});
+    else { const lim = prompt(`Approve "${g}". Optional spend limit in USD (blank = film budget):`, "");
+      if (lim === null) return; await post("/api/approve", {gate:g, limit: lim ? Number(lim) : null}); }
+    load();
+  });
+  $("#tabs").innerHTML = TABS.map(t => `<button class="${t === tab ? "active" : ""}">${t}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = localStorage.tab = b.textContent; render(); });
+}
+
+function job(name, args = {}) {
+  post("/api/job", {name, args}).then(j => { toast(`${name} started`); poll(j.id); });
+}
+function poll(id) {
+  setTimeout(async () => { await load(); const j = B.jobs.find(x => x.id === id);
+    if (j && j.state === "running") poll(id); else if (j) toast(`${j.name}: ${j.state}`); }, 1500);
+}
+
+function issues(list) {
+  return list.length ? `<ul class="issues">${list.map(i => `<li class="${i.severity}">${esc(i.rule)}: ${esc(i.message)}</li>`).join("")}</ul>` : "";
+}
+function isVideo(p) { return /\.(mp4|webm|mov)$/i.test(p || ""); }
+
+function shotCard(s) {
+  const vids = s.takes.filter(t => t.kind === "video"), imgs = s.takes.filter(t => t.kind === "image");
+  const sel = vids.find(t => t.id === s.selected_take);
+  const main = sel ? `<video src="${media(sel.object)}" controls muted preload="metadata" poster="${media(s.keyframe)}"></video>`
+             : s.keyframe ? `<img src="${media(s.keyframe)}" alt="">` : "no keyframe yet";
+  const qc = sel && sel.qc && sel.qc.verdict;
+  const errs = s.lint.filter(i => i.severity === "error").length;
+  const dlg = (s.dialogue || []).map(d => `<div class="meta">“${esc(d.line || d.text)}”</div>`).join("");
+  return `<div class="card"><div class="media">${main}</div><div class="body">
+    <h3>${esc(s.id)}</h3>
+    <div class="meta">${esc(s.framing)} · ${esc(s.angle)} · ${esc(s.movement)} · ${s.duration}s · ${esc(s.compiled.mode || s.mode || "")}</div>
+    <div style="margin:4px 0">${qc ? `<span class="pill ${qc === "pass" ? "ok" : qc === "warn" ? "warn" : "err"}">qc ${qc}</span>` : ""}
+      ${errs ? `<span class="pill err">${errs} lint errors</span>` : ""}<span class="pill">${esc(s.status)}</span></div>
+    <div>${esc(s.action || s.description || "")}</div>${dlg}
+    ${imgs.length ? `<div class="meta" style="margin-top:6px">keyframe candidates: click to use</div><div class="thumbs">${imgs.map(t =>
+       `<img src="${media(t.object)}" class="${t.object === s.keyframe ? "sel" : ""}" data-pick="${s.id}|${t.id}" title="${t.id}">`).join("")}</div>` : ""}
+    ${vids.length ? `<div class="meta" style="margin-top:6px">takes: click to select</div><div class="thumbs">${vids.map(t =>
+       `<video src="${media(t.object)}#t=0.5" muted preload="metadata" class="${t.id === s.selected_take ? "sel" : ""}"
+          data-select="${s.id}|${t.id}" title="${t.id} ${t.qc && t.qc.verdict || ""}"></video>`).join("")}</div>` : ""}
+    ${issues(s.lint)}
+    <details><summary>prompts</summary><pre>${esc(s.compiled.keyframe || "")}\n\n---\n\n${esc(s.compiled.video || s.compiled.error || "")}</pre></details>
+    <div class="row" style="margin:8px 0 0"><button data-job="keyframes" data-shot="${s.id}">keyframe</button>
+      <button data-job="render" data-shot="${s.id}">render</button><button data-job="voice" data-shot="${s.id}">voice</button></div>
+  </div></div>`;
+}
+
+function shotsTab() {
+  const st = B.status;
+  return `<div class="row">
+      <button class="primary" data-job="run">Run to next gate</button>
+      <button data-job="sheets">Character sheets</button><button data-job="keyframes">All keyframes</button>
+      <button data-job="render">Render all</button><button data-job="voice">Voices</button><button data-job="assemble">Assemble</button>
+      <button data-job="check">Continuity check</button>
+      <span class="meta">lint: ${Object.entries(B.lint_counts).map(([k, v]) => `${v} ${k}`).join(", ")}</span></div>
+    ${st.next.length ? `<div class="meta" style="margin-bottom:10px">next: ${st.next.map(esc).join(" · ")}</div>` : ""}
+    ${issues(B.film_lint)}
+    ${B.shots.length ? `<div class="grid">${B.shots.map(shotCard).join("")}</div>`
+      : `<div class="empty">No shots yet. Write an idea and press Run:<br><br>
+         <textarea id="idea" rows="3" placeholder="A lighthouse keeper must relight the last lamp…"></textarea><br><br>
+         <button class="primary" id="go">Write and plan</button></div>`}`;
+}
+
+function entityCard(e, kind) {
+  const all = [...new Set([...(e.refs || []), ...(e.sheets || [])])];
+  const v = e.voice || {};
+  return `<div class="card"><div class="media">${e.refs && e.refs[0] ? `<img src="${media(e.refs[0])}">` : "no sheet yet"}</div>
+    <div class="body"><h3>${esc(e.name)} <span class="meta">${esc(e.id)}</span></h3>
+    <div>${esc(e.description)}</div>
+    ${kind === "character" ? `<div class="meta">voice: ${esc(v.bible || "(no voice bible)")}</div>
+      <div class="meta">stages: ${(e.stages || []).map(s => esc(s.id + (s.age ? " (" + s.age + ")" : ""))).join(", ")}</div>` : `<div class="meta">${esc(e.lighting || "")}</div>`}
+    ${all.length > 1 ? `<div class="thumbs">${all.map(p => `<img src="${media(p)}" class="${(e.refs || []).includes(p) ? "sel" : ""}">`).join("")}</div>` : ""}
+    </div></div>`;
+}
+
+function bibleTab() {
+  const f = B.film;
+  return `<div class="card" style="margin-bottom:14px"><div class="body"><h3>Style lock</h3>
+      <div class="meta">One sentence repeated in every prompt. It fixes the look of the whole film.</div>
+      <textarea id="style" rows="2">${esc(f.style_lock || "")}</textarea>
+      <div class="row" style="margin-top:6px"><button id="savestyle">Save</button></div></div></div>
+    <h3>Characters</h3><div class="grid">${B.characters.map(c => entityCard(c, "character")).join("") || "<div class=empty>none</div>"}</div>
+    <h3 style="margin-top:20px">Locations</h3><div class="grid">${B.locations.map(l => entityCard(l, "location")).join("") || "<div class=empty>none</div>"}</div>`;
+}
+
+function scriptTab() {
+  return B.scenes.map(s => `<div class="card" style="margin-bottom:12px"><div class="body"><h3>${esc(s.title)} <span class="meta">${esc(s.id)} · ${esc(s.location || "")}</span></h3>
+     <div class="meta">${esc(s.summary)}</div><pre>${esc(s.text)}</pre></div></div>`).join("") || `<div class="empty">No scenes yet.</div>`;
+}
+
+function cutTab() {
+  return B.renders.length ? B.renders.map(r => `<div class="card" style="margin-bottom:14px"><div class="media">
+      <video src="/media/renders/${encodeURIComponent(r)}" controls preload="metadata"></video></div>
+      <div class="body"><h3>${esc(r)}</h3><a class="btn" href="/media/renders/${encodeURIComponent(r)}" download>download</a></div></div>`).join("")
+    : `<div class="empty">No cut yet. Press Assemble on the Shots tab.</div>`;
+}
+
+function jobsTab() {
+  return B.jobs.slice().reverse().map(j => `<div class="card" style="margin-bottom:10px"><div class="body">
+     <h3>${esc(j.name)} <span class="pill ${j.state === "done" ? "ok" : j.state === "error" ? "err" : "warn"}">${j.state}</span></h3>
+     <pre>${esc((j.log || []).join("\n"))}\n${esc(typeof j.result === "string" ? j.result : JSON.stringify(j.result, null, 1))}</pre></div></div>`).join("")
+    || `<div class="empty">No jobs in this session.</div>`;
+}
+
+function render() {
+  header();
+  $("#main").innerHTML = {Shots:shotsTab, Bible:bibleTab, Script:scriptTab, Cut:cutTab, Jobs:jobsTab}[tab]();
+  document.querySelectorAll("[data-job]").forEach(b => b.onclick = () =>
+    job(b.dataset.job, b.dataset.shot ? {shots:[b.dataset.shot]} : {}));
+  document.querySelectorAll("[data-pick]").forEach(i => i.onclick = async () => {
+    const [shot, take] = i.dataset.pick.split("|"); await post("/api/pick", {target:shot, take}); load(); });
+  document.querySelectorAll("[data-select]").forEach(v => {
+    v.onclick = async () => { const [shot, take] = v.dataset.select.split("|"); await post("/api/select", {shot, take}); load(); };
+    v.onmouseenter = () => v.play().catch(() => {}); v.onmouseleave = () => v.pause(); });
+  const go = $("#go"); if (go) go.onclick = () => job("run", {idea: $("#idea").value, until: "lint"});
+  const ss = $("#savestyle"); if (ss) ss.onclick = async () => { await post("/api/film", {style_lock: $("#style").value}); toast("saved"); load(); };
+}
+
+load();
+</script>
+</body>
+</html>
