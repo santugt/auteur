@@ -115,4 +115,4 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 
 ## Status log (append one line per session)
 
-- 2026-12-19 session 1: analysis done, core modules (util → vision) written. Next: cost.py, then generate.py.
+- 2026-12-19 session 1: analysis done, core modules (util → vision) written. Continuity verified on the real film transcript: catches "12 vs 16 years ago" and Talu/Taru/Tallu. Next: cost.py, then generate.py.

@@ -64,11 +64,19 @@ def number_facts(text: str, where: str) -> list[dict]:
 
 
 def _proper_names(text: str) -> Counter:
-    c = Counter()
-    for w in re.findall(r"\b[A-Z][a-z]{2,}\b", text):
-        if w not in COMMON_CAPS:
-            c[w] += 1
-    return c
+    """Capitalised words that behave like names: seen mid-sentence at least once, never in lowercase."""
+    lower_counts = Counter(re.findall(r"\b[a-z]{3,}\b", text))
+    c, mid = Counter(), set()
+    for m in re.finditer(r"\b[A-Z][a-z]{2,}\b", text):
+        w = m.group(0)
+        if w in COMMON_CAPS:
+            continue
+        c[w] += 1
+        before = text[max(0, m.start() - 3): m.start()]
+        if not re.search(r"(^|[.!?:\n\"]\s*|>>\s*)$", before) and m.start() > 0:
+            mid.add(w)
+    return Counter({w: n for w, n in c.items()
+                    if (w in mid or n >= 3) and lower_counts.get(w.lower(), 0) < max(1, n)})
 
 
 def alias_drift(names: Counter, declared: dict[str, set[str]], min_ratio: float = 0.75) -> list[dict]:
