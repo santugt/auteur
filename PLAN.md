@@ -1,0 +1,118 @@
+# Auteur: master plan and handoff
+
+> **If you are a new Claude session or account continuing this work:** read this whole file, then
+> `docs/ANALYSIS.md`, then `git log`. Do the first unchecked item in "Build checklist", tick it, commit,
+> and push after every item, so the next session can resume from there. Don't rewrite finished modules.
+> Keep each commit small: one checklist item per commit.
+
+## Goal (in the user's words, cleaned up)
+
+Build an open-source AI filmmaking tool that is **better than all of these combined**: LibTV, Keyframe
+agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and the others below. It must:
+
+1. **Connect to any video model and any LLM**: OpenAI-compatible, Claude, Gemini/Veo, fal, Replicate,
+   ComfyUI (local), Seedance (Ark), MiniMax/Hailuo, ElevenLabs, plus a generic HTTP template for any future API.
+2. **Orchestrate with Claude**: an MCP server and a Claude Code skill, so Claude (or any MCP agent) drives the
+   pipeline. A CLI and a local web studio let a person drive it too.
+3. **Keep full consistency of characters, locations and voices** across a feature-length film.
+   That was the user's original question about https://youtu.be/6pbhGtHRTwA (a 1 h 48 min AI fantasy film).
+4. Live on GitHub so several sessions or accounts can keep working on it in turn.
+
+## Source repos analysed (all cloned and read on 2026-12-19; findings in docs/ANALYSIS.md)
+
+| Repo | Clone |
+|---|---|
+| https://github.com/HKUDS/ViMax | `git clone --depth 1 https://github.com/HKUDS/ViMax` |
+| https://github.com/OpenMovieLabs/OpenMovie | `git clone --depth 1 https://github.com/OpenMovieLabs/OpenMovie` |
+| https://github.com/HBAI-Ltd/Toonflow-app | `git clone --depth 1 https://github.com/HBAI-Ltd/Toonflow-app` |
+| https://github.com/acesjohnny/keyframe-video-skill | `git clone --depth 1 https://github.com/acesjohnny/keyframe-video-skill` |
+| https://github.com/ysyluminous/ai-video-low-reroll | `git clone --depth 1 https://github.com/ysyluminous/ai-video-low-reroll` |
+| https://github.com/TRQNB/FrameBridge | `git clone --depth 1 https://github.com/TRQNB/FrameBridge` |
+| https://github.com/Doryski/framewise | `git clone --depth 1 https://github.com/Doryski/framewise` |
+| https://github.com/fansunqi/AKeyS | `git clone --depth 1 https://github.com/fansunqi/AKeyS` |
+| https://github.com/JuneYaooo/rea-video | `git clone --depth 1 https://github.com/JuneYaooo/rea-video` |
+| https://github.com/JuneYaooo/capsule-cinema | `git clone --depth 1 https://github.com/JuneYaooo/capsule-cinema` |
+| https://github.com/OpenMontageInc/OpenMontage | AGPL: ideas only, **never copy code** |
+| https://github.com/openfilm/openfilm | `git clone --depth 1 https://github.com/openfilm/openfilm` |
+| https://github.com/AIDC-AI/Pixelle-Video | `git clone --depth 1 https://github.com/AIDC-AI/Pixelle-Video` |
+| https://github.com/bo961386926/manga-studio | `git clone --depth 1 https://github.com/bo961386926/manga-studio` |
+| https://github.com/iamaanahmad/agents-video-editing-skills | `git clone --depth 1 https://github.com/iamaanahmad/agents-video-editing-skills` |
+| https://github.com/DenisHumen/cinema-skills | `git clone --depth 1 https://github.com/DenisHumen/cinema-skills` |
+| https://github.com/Anil-matcha/Open-AI-Micro-Drama-Generator | `git clone --depth 1 https://github.com/Anil-matcha/Open-AI-Micro-Drama-Generator` |
+| https://github.com/libtv-labs/libtv-skills | `git clone --depth 1 https://github.com/libtv-labs/libtv-skills` |
+
+## Architecture (decided; keep it)
+
+- **Python ≥3.10, small dependencies:** pyyaml, pillow, numpy. Optional: `anthropic` (Claude adapter, official SDK) and `mcp`.
+  HTTP uses stdlib `urllib` (no requests/httpx). ffmpeg/ffprobe on PATH.
+- **Project = plain YAML files** (OpenMovie style), so git, people and Claude can all edit it:
+  `film.yaml`, `bible/{characters,locations,props}/*.yaml`, `script/scenes/*.yaml`, `shots/*.yaml`,
+  `takes/*.yaml` (immutable outputs with request hash, provider, cost), `approvals.yaml` (gates),
+  `ledger.jsonl` (append-only cost and provenance), `.auteur/objects/<sha>` (content-addressed media).
+- **Providers by role:** llm, vlm, image, video, tts, lipsync. Each declares `Capabilities` (modes
+  text/first_frame/first_last/reference, max_refs, durations, prompt_char_limit, native_audio, prices).
+  Profiles live in `auteur.providers.yaml`; secrets are only `${ENV}` references.
+- **Pipeline stages, cheapest first, with gates:**
+  idea → treatment → bible → scenes → **continuity check** → shots (camera tree) → **compiled 7-part prompts**
+  → **lint** → **estimate + approve (wallet gate)** → character sheets / location plates → keyframes
+  (N candidates + VLM judge) → **transition risk** (first/last) → video takes (cached by request hash)
+  → **QC** (in-clip cuts, first-frame match, brightness drift) → voices (locked per character) + lip-sync
+  → **assemble** (trim, loudnorm, music ducking, SRT, EDL) → final.
+- **Mock provider for every role** makes real media offline, so the whole pipeline is testable with no keys or cost.
+
+## Build checklist (tick each item, commit and push after every one)
+
+- [x] Analyse the 17 repos → `docs/ANALYSIS.md`
+- [x] `auteur/util.py`: YAML I/O, hashing, ffmpeg, JSON extraction, env expansion
+- [x] `auteur/schema.py`: entity defaults (film, character with stages and voice, location, prop, scene, shot, take)
+- [x] `auteur/project.py`: project layout, object store, takes, ledger, gates
+- [x] `auteur/providers/base.py`: Capabilities, requests, stdlib HTTP, polling, JSON path
+- [x] `auteur/providers/mock.py`: offline LLM (task tags), PIL images, ffmpeg video, tone/espeak TTS
+- [x] `auteur/providers/openai_compat.py`: chat, images, tts, Sora-style /videos
+- [x] `auteur/providers/anthropic_provider.py`: official SDK, claude-opus-5-5, streaming, effort, refusal fallback
+- [x] `auteur/providers/gemini.py`: Gemini text and vision, image (multi-reference), Veo (first/last/reference)
+- [x] `auteur/providers/aggregators.py`: fal queue and Replicate, with a configurable param map
+- [x] `auteur/providers/vendors.py`: Ark Seedance, MiniMax video and TTS, ElevenLabs
+- [x] `auteur/providers/comfyui.py`: any workflow with `{{placeholders}}`
+- [x] `auteur/providers/http_template.py`: any API by YAML (submit/poll/result_path)
+- [x] `auteur/providers/__init__.py`: registry and profile loading
+- [x] `auteur/writer.py`: treatment, bible, scenes, screenplay import, shot planning, VIDEO.md import
+- [x] `auteur/continuity.py`: number-fact conflicts, LLM fact ledger, name drift, cast count, reference checks
+- [x] `auteur/prompts.py`: keyframe prompt and 7-part video prompt, mode routing, references (camera tree)
+- [x] `auteur/lint.py`: 25 rules from the field failure tables
+- [x] `auteur/vision.py`: dHash, sharpness, exposure, saliency, transition risk, keyframes, scene cuts, contact sheet
+- [ ] `auteur/cost.py`: estimate per shot and film from Capabilities; budget guard (`ensure_budget`) used before every paid call
+- [ ] `auteur/generate.py`: character sheets and location plates; keyframes with N candidates + VLM judge
+      (task `judge`); end frames; video takes (cache by request hash, store object, write take, log cost); retries
+- [ ] `auteur/qc.py`: per take: duration, in-clip cut detection (vision.scene_cuts), first-frame dHash vs keyframe,
+      luma/temperature drift first→last, frozen-frame check; auto-select best take; colour-match suggestion
+- [ ] `auteur/audio.py`: dialogue TTS per character (locked voice id per TTS profile), on/off screen, loudnorm,
+      optional lipsync; SRT from script lines (timing from shot positions)
+- [ ] `auteur/assemble.py`: timeline from selected takes (trim to shot duration, drop first sharp frame option),
+      concat, dialogue + music (ducking) + native audio mix, -16 LUFS, burn-in or sidecar SRT, CMX3600 EDL, `timeline.yaml`
+- [ ] `auteur/analyze.py`: reference video → cuts + keyframes + contact sheet + optional VLM shot descriptions
+      → shot skeleton (`writer.import_videomd_shots`); also import rea-video VIDEO.md
+- [ ] `auteur/pipeline.py`: `status()` (per-shot stage table), `next_actions()`, `run(until=...)` that stops at every gate
+- [ ] `auteur/cli.py`: `init, providers (list/test), write (treatment/bible/scenes/shots/import), check, prompt, lint,
+      estimate, approve, sheets, keyframes, risk, render, qc, select, voice, assemble, analyze, status, run, studio, mcp`
+- [ ] `auteur/mcp_server.py`: MCP tools mirroring the CLI (use the installed `mcp` package; fall back to minimal stdio JSON-RPC)
+- [ ] `auteur/studio/`: stdlib http.server + one HTML page: bible, shot board (keyframe, takes, lint, risk, QC), approve buttons
+- [ ] `skills/auteur/SKILL.md`: Claude Code skill: workflow, gates ("approval does not widen"), commands
+- [ ] `examples/providers.example.yaml`: a profile for every adapter (Kling via fal, Seedance via Ark, Veo, Sora,
+      Wan via ComfyUI, ElevenLabs, Claude, GPT, Gemini, Ollama, a Kling-direct http template)
+- [ ] `examples/lighthouse/`: demo idea; `auteur run` with mock providers produces a real mp4
+- [ ] `tests/`: pytest for continuity (including the real "12 vs 16 years" case), lint, prompts, risk, the mock end-to-end render
+- [ ] `pyproject.toml` (console script `auteur`, extras `[anthropic]`, `[mcp]`), MIT `LICENSE`, `README.md`
+- [ ] CI: `.github/workflows/ci.yml` running pytest with ffmpeg
+
+## Rules for every session
+
+- Never commit secrets. Keys only via `${ENV}` in provider profiles.
+- Don't copy AGPL code (OpenMontage). The other repos are MIT/Apache: ideas reused, no code copied verbatim.
+- Live APIs are untested from the build sandbox (no keys, restricted network). Say so in the README, and keep
+  every adapter's request shape documented in its docstring so users can fix one quickly.
+- After each checklist item: run `python -m pytest -q` (once tests exist), commit, `git push`.
+
+## Status log (append one line per session)
+
+- 2026-12-19 session 1: analysis done, core modules (util → vision) written. Next: cost.py, then generate.py.
