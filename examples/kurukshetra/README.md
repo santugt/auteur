@@ -14,7 +14,7 @@ around the new story and staging tools:
   with matching screen direction, every release followed by flight and impact, the battle always raging.
 - `auteur story` and `auteur lint` report 0 errors (the only warnings are "no approved sheet yet").
 
-Not rendered yet: about $15-20 on Vertex.
+Rendered 2026-12-19: 59 s, 720p, $15.12 on Vertex. Fixes needed by hand: 2 keyframes mirrored (`auteur flip`), 2 clips re-rendered, 1 trimmed; use `native_policy: all` unless you add an ambience bed.
 
 ## v1 (made for real, 2026-12-19)
 

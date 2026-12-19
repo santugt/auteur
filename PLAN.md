@@ -140,7 +140,9 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
       background always in motion, no spectators; QC raises motion threshold for action and checks travel
 - [x] Sound policy: `audio.native_policy` all|dialogue_only|none, ambience bed, music level; no cheering
 - [x] Pipeline: plans staging before shots; a storyboard review stage after keyframes stops on a low score
-- [ ] Re-shoot examples/kurukshetra with the new staging (passes story + lint with 0 errors; needs ~$15-20 approval)
+- [x] Re-shoot examples/kurukshetra with the new staging: v2 made, 59 s, 19 shots, $15.12 total
+- [ ] Warn when native_policy is dialogue_only with no ambience (most shots would be silent)
+- [ ] Assembly trim_in/trim_out per shot (today: shorten duration to cut a model's in-clip cut)
 - [ ] End frames generated from the NEXT beat's staging (today: from the shot's beat text)
 
 ## Status log (append one line per session)
@@ -151,3 +153,4 @@ agents, ViMax, Toonflow, OpenMovie, OpenMontage, capsule-cinema/rea-video and th
 - 2026-12-19 session 1d: Vertex AI provider added and verified live (gemini-3.5-flash-lite, gemini-3.1-flash-image, veo-3.1-fast-generate-001): real script, sheets, keyframe and a Veo shot that passed QC, $0.72. Fixed Gemini maxOutputTokens and bare-list JSON replies. See docs/PROVIDERS.md. Next: render the rest of a short real film; test other vendors when keys arrive.
 - 2026-12-19 session 1e: production test, 64 s Karna vs Arjuna scene on Vertex (examples/kurukshetra), $12.16. Consistent characters, exact native dialogue. Found: Veo adds music per clip, letterbox from 'widescreen', prop drift, voice gate shown for native audio. Added patient 429 retries and music in the negative prompt.
 - 2026-12-19 session 1f: user said the Kurukshetra cut 'looks like comedy, no connection, distance'. Root causes: no story beats, no blocking map, arena of spectators, frozen action, no payoffs, cheering audio. Built story.py (S01-S08, sense, review), staging.py (metres, axis, side, sun, riders, from_beat), cut lint L26-L29, action prompts/QC, sound policy, review stage. examples/kurukshetra rewritten: 9 beats, 19 shots, 60 s, 0 errors. 27 tests pass. Next: re-shoot on approval.
+- 2026-12-19 session 1g: v2 re-shoot on Vertex, $15.12 (images $1.92 incl. 1 plate + 38 keyframes/end frames, video $13.20 incl. 2 re-renders). Character sheets reused from v1. Storyboard: 2/19 keyframes broke the line (image model draws archers aiming frame right) -> fixed by mirroring; added `auteur flip`. QC caught 4 weak clips: 2 re-rendered, 1 trimmed (model cut at 2 s). Set native_policy all: dialogue_only without an ambience bed left most shots silent.
