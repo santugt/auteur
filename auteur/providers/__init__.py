@@ -12,7 +12,7 @@ from ..util import AuteurError, env_expand, read_yaml
 from .aggregators import FalProvider, ReplicateProvider
 from .base import ROLES, Capabilities, ImageRequest, Media, Provider, VideoRequest  # noqa: F401
 from .comfyui import ComfyUIProvider
-from .gemini import GeminiProvider
+from .gemini import GeminiProvider, VertexProvider
 from .http_template import HttpTemplateProvider
 from .mock import MockProvider
 from .openai_compat import OpenAICompatProvider
@@ -22,6 +22,7 @@ TYPES: dict[str, type[Provider]] = {
     "mock": MockProvider,
     "openai": OpenAICompatProvider,
     "gemini": GeminiProvider,
+    "vertex": VertexProvider,
     "fal": FalProvider,
     "replicate": ReplicateProvider,
     "comfyui": ComfyUIProvider,

@@ -24,7 +24,7 @@ profiles:
 
   gemini:
     type: gemini
-    model: gemini-2.5-pro
+    model: gemini-3.5-flash         # gemini-2.5-* now returns "no longer available to new users"
     api_key: ${GEMINI_API_KEY}
     capabilities: {vision: true}
 
@@ -38,7 +38,7 @@ profiles:
   # ---------- Images (character sheets, location plates, keyframes) ----------
   nano_banana:
     type: gemini
-    model: gemini-2.5-flash-image
+    model: gemini-3.1-flash-image
     api_key: ${GEMINI_API_KEY}
     capabilities: {modes: [text, reference], max_refs: 3, price_per_image: 0.04}
 
@@ -55,6 +55,31 @@ profiles:
     params: {refs: image_url}
     capabilities: {modes: [text, reference], max_refs: 1}
 
+  # ---------- Google Vertex AI (one API key, billed to your Google Cloud account) ----------
+  # VERIFIED 2026-12-19 end to end through Auteur: script, sheets, keyframe, Veo clip, QC pass.
+  # The key must be allowed to call "Vertex AI API" (APIs & Services > Credentials > API restrictions),
+  # and the Vertex AI API must be enabled on the project. Keys made in AI Studio are often Gemini-API-only.
+  vertex_text:
+    type: vertex
+    model: gemini-3.5-flash-lite
+    api_key: ${VERTEX_API_KEY}
+    capabilities: {vision: true}
+
+  vertex_image:
+    type: vertex
+    model: gemini-3.1-flash-image   # Nano Banana
+    api_key: ${VERTEX_API_KEY}
+    capabilities: {modes: [text, reference], max_refs: 3, price_per_image: 0}
+
+  vertex_veo:
+    type: vertex
+    model: veo-3.1-fast-generate-001
+    api_key: ${VERTEX_API_KEY}
+    project: your-gcp-project-id    # needed for Veo (regional endpoint)
+    location: us-central1
+    extra: {generateAudio: false}   # true = Veo makes its own sound and speech
+    capabilities: {modes: [text, first_frame, first_last], durations: [4, 6, 8], price_per_second: 0}
+
   # ---------- Video ----------
   kling_fal:
     type: fal
@@ -70,9 +95,9 @@ profiles:
     api_key: ${ARK_API_KEY}
     capabilities: {modes: [text, first_frame, first_last], durations: [5, 10], price_per_second: 0}
 
-  veo:
+  veo:                              # Gemini API route; for this account Veo was only available via Vertex
     type: gemini
-    model: veo-3.0-generate-001
+    model: veo-3.1-generate-preview
     api_key: ${GEMINI_API_KEY}
     capabilities: {modes: [text, first_frame, first_last, reference], max_refs: 3, durations: [8],
                    native_audio: true, price_per_second: 0}

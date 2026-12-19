@@ -32,6 +32,8 @@ def _llm(reg: Registry, film: dict):
 def _ask_json(reg, film, task: str, prompt: str, system: str) -> dict:
     out = _llm(reg, film).complete(prompt, system=f"TASK: {task}\n{system}", json_mode=True)
     data = extract_json(out)
+    if isinstance(data, list) and task in ("scenes", "shots"):  # some models return the bare list
+        data = {task: data}
     if not isinstance(data, dict):
         raise AuteurError(f"{task}: expected a JSON object, got {type(data).__name__}")
     return data
