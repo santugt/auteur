@@ -55,6 +55,8 @@ TOOLS = {
                  cut=BOOL("review rendered takes instead of keyframes")),
     "stage": _s("Staging of one shot: camera position, who is frame left/right, distances, background, sun.",
                 shot=STR("shot id")),
+    "flip": _s("Mirror a shot's keyframe (or end frame) left-right to fix screen direction, free.",
+               shot=STR("shot id"), end=BOOL("mirror the end frame")),
     "prompt": _s("Compile the exact keyframe and video prompts, mode and reference images for a shot.",
                  shot=STR("shot id")),
     "estimate": _s("Cost estimate per shot and total, spent so far and remaining budget."),
@@ -154,6 +156,8 @@ class Session:
         if name == "stage":
             from . import staging
             return staging.describe(proj, proj.get("shot", a["shot"])) or "no staging for this scene"
+        if name == "flip":
+            return generate.flip_frame(proj, a["shot"], bool(a.get("end")))
         if name == "prompt":
             return prompts.compile_shot(proj, proj.get("shot", a["shot"]), reg.for_role(film, "video").caps)
         if name == "estimate":

@@ -3,6 +3,7 @@ end frames, and video takes. Every output is an immutable Take; identical reques
 from cache (free re-runs); every paid call passes the budget guard and is logged.
 """
 from __future__ import annotations
+from PIL import Image
 
 import random
 from pathlib import Path
@@ -213,3 +214,23 @@ def render(proj: Project, reg: Registry, shot_ids: list[str] | None = None, take
         out[sh["id"]] = {"takes": [t["id"] for t in made], "selected": sh.get("selected_take"),
                          "qc": {t["id"]: t.get("qc", {}).get("verdict") for t in made}}
     return out
+
+
+def flip_frame(proj: Project, shot_id: str, end: bool = False) -> str:
+    """Mirror a shot's keyframe (or end frame) left-right. Image models have a strong bias (archers aim
+    frame right); mirroring fixes screen direction without paying for new candidates. Do not use on
+    frames with readable text or a lopsided costume detail that must stay on one side."""
+    import io
+    from PIL import ImageOps
+    sh = proj.get("shot", shot_id)
+    key = "endframe" if end else "keyframe"
+    if not sh.get(key):
+        raise ValueError(f"{shot_id} has no {key}")
+    im = ImageOps.mirror(Image.open(proj.path(sh[key])).convert("RGB"))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    sh[key] = proj.store_bytes(buf.getvalue(), "png")
+    sh["notes"] = ((sh.get("notes") or "") + f" [{key} mirrored]").strip()
+    proj.put("shot", sh)
+    proj.log("flip", shot=shot_id, frame=key)
+    return sh[key]

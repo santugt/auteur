@@ -99,6 +99,10 @@ def main(argv=None):
     s.add_argument("--candidates", type=int, default=3)
     s.add_argument("--force", action="store_true")
 
+    s = sub.add_parser("flip", help="mirror a shot's keyframe left-right (fix screen direction for free)")
+    s.add_argument("shot")
+    s.add_argument("--end", action="store_true", help="mirror the end frame instead")
+
     s = sub.add_parser("pick", help="choose a candidate take as reference / keyframe")
     s.add_argument("target", help="char_x | loc_x | shot_x")
     s.add_argument("take")
@@ -295,6 +299,9 @@ def _dispatch(a):
         return 0
     if a.cmd == "sheets":
         out(generate.make_sheets(proj, reg, a.kind, a.ids or None, a.candidates, a.force), True)
+        return 0
+    if a.cmd == "flip":
+        print(generate.flip_frame(proj, a.shot, a.end))
         return 0
     if a.cmd == "pick":
         if a.target.startswith("shot_"):
