@@ -22,7 +22,9 @@ What has been run for real, with what result. Update this after every live test.
    Veo: `https://us-central1-aiplatform.googleapis.com/v1/projects/<PROJECT>/locations/us-central1/publishers/google/models/<veo>:predictLongRunning`
    (without the project path: `400 RESOURCE_PROJECT_INVALID`).
 
-## Open issue
+## Rate limits
 
-- Once, the first `auteur sheets` + `auteur keyframes` run after approving gates made the character sheets but
-  not the location plates or the keyframe, without an error. Re-running each worked. Not reproduced yet.
+- Vertex AI image generation returns `429 Resource exhausted` under load (shared quota). Auteur now retries 429s
+  up to 8 times with jittered backoff (5 s doubling to 60 s; `AUTEUR_RATE_RETRIES` to change). This was the cause of
+  the earlier "sheets made, plates and keyframe missing" run: the 429 error was printed but cut off by `tail`.
+- Throughput seen on 2026-12-19: about 1 image per 20-60 s with retries.

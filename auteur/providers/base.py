@@ -9,6 +9,8 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import os
+import random
 import time
 import urllib.error
 import urllib.request
@@ -181,24 +183,37 @@ def http_multipart(url: str, fields: dict, files: dict, headers: dict | None = N
 
 def _request(method, url, data, headers, timeout, retries) -> bytes:
     last = None
-    for attempt in range(retries + 1):
+    # Rate limits (429) on shared quotas (Vertex AI, fal, ...) clear in tens of seconds to minutes:
+    # retry them patiently with jittered backoff, separately from the short budget for other errors.
+    rate_retries = int(os.environ.get("AUTEUR_RATE_RETRIES", "8"))
+    attempt = rate_hits = 0
+    while True:
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             body = e.read()[:2000].decode("utf-8", "replace")
-            if e.code in (429, 500, 502, 503, 504) and attempt < retries:
-                wait = float(e.headers.get("retry-after") or 2 ** (attempt + 1))
-                time.sleep(min(wait, 60))
+            if e.code == 429 and rate_hits < rate_retries:
+                rate_hits += 1
+                ra = e.headers.get("retry-after")
+                wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else min(60, 5 * 2 ** (rate_hits - 1))
+                time.sleep(wait * random.uniform(0.8, 1.2))
+                last = e
+                continue
+            if e.code in (500, 502, 503, 504) and attempt < retries:
+                attempt += 1
+                time.sleep(min(float(e.headers.get("retry-after") or 2 ** attempt), 60))
                 last = e
                 continue
             raise AuteurError(f"HTTP {e.code} from {_safe(url)}: {body}")
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             last = e
             if attempt < retries:
-                time.sleep(2 ** (attempt + 1))
+                attempt += 1
+                time.sleep(2 ** attempt)
                 continue
+            break
     raise AuteurError(f"request to {_safe(url)} failed: {last}")
 
 
