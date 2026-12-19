@@ -18,6 +18,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from ..util import ffmpeg
@@ -141,7 +142,7 @@ class MockProvider(Provider):
         for i, p in enumerate(images):
             try:
                 im = Image.open(p).convert("L").filter(ImageFilter.FIND_EDGES)
-                score = sum(im.getdata()) / (im.width * im.height)
+                score = float(np.asarray(im, dtype=np.float32).mean())
             except Exception:
                 score = 0
             if score > best_score:
