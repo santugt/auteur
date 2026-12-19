@@ -1,4 +1,4 @@
-"""Claude via the official Anthropic SDK (pip install 'auteur[anthropic]').
+"""Claude via the official Anthropic SDK (pip install 'auteur-film[anthropic]').
 
 Default model: claude-opus-5-5. Streams (long scripts), adaptive thinking is always on for this
 model, depth is set with output_config.effort. Server-side refusal fallback is ON by default
@@ -24,7 +24,7 @@ class AnthropicProvider(Provider):
         try:
             import anthropic  # noqa: F401
         except ImportError:
-            raise AuteurError("the 'anthropic' package is needed: pip install 'auteur[anthropic]'")
+            raise AuteurError("the 'anthropic' package is needed: pip install 'auteur-film[anthropic]'")
         import anthropic
         kwargs = {}
         if config.get("api_key"):

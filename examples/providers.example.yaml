@@ -1,0 +1,140 @@
+# Auteur provider profiles. Copy to <project>/auteur.providers.yaml or ~/.config/auteur/providers.yaml,
+# keep the profiles you use, then assign roles:   auteur use video kling_fal
+#
+# Secrets are ${ENV_VAR} references, expanded at load time and never written back. Never paste a key here.
+# Model ids and prices change often: check each vendor's page and update `model` and `capabilities`.
+# Prices below are placeholders for the cost estimate (0 = unknown); set them from your vendor's pricing.
+
+profiles:
+
+  # ---------- LLM / VLM (writing, continuity, judging images) ----------
+  claude:
+    type: anthropic                 # official SDK: pip install "auteur-film[anthropic]"
+    model: claude-opus-5-5
+    api_key: ${ANTHROPIC_API_KEY}   # or omit: the SDK also uses `ant auth login`
+    effort: high                    # low | medium | high | xhigh | max
+    fallbacks: default              # server-side refusal fallback; set "off" to disable
+    capabilities: {vision: true, price_in_per_mtok: 4, price_out_per_mtok: 20}
+
+  gpt:
+    type: openai
+    model: gpt-5                    # any chat-completions model
+    api_key: ${OPENAI_API_KEY}
+    capabilities: {vision: true}
+
+  gemini:
+    type: gemini
+    model: gemini-2.5-pro
+    api_key: ${GEMINI_API_KEY}
+    capabilities: {vision: true}
+
+  ollama:                           # local, free: any OpenAI-compatible server (Ollama, LM Studio, vLLM, OpenRouter)
+    type: openai
+    base_url: http://127.0.0.1:11434/v1
+    model: qwen3:32b
+    api_key: ollama
+    json_mode: false
+
+  # ---------- Images (character sheets, location plates, keyframes) ----------
+  nano_banana:
+    type: gemini
+    model: gemini-2.5-flash-image
+    api_key: ${GEMINI_API_KEY}
+    capabilities: {modes: [text, reference], max_refs: 3, price_per_image: 0.04}
+
+  gpt_image:
+    type: openai
+    model: gpt-image-1
+    api_key: ${OPENAI_API_KEY}
+    capabilities: {modes: [text, reference], max_refs: 4}
+
+  flux_kontext_fal:
+    type: fal
+    model: fal-ai/flux-pro/kontext
+    api_key: ${FAL_KEY}
+    params: {refs: image_url}
+    capabilities: {modes: [text, reference], max_refs: 1}
+
+  # ---------- Video ----------
+  kling_fal:
+    type: fal
+    model: fal-ai/kling-video/v2.1/pro/image-to-video
+    api_key: ${FAL_KEY}
+    params: {first_frame: image_url, last_frame: tail_image_url, duration: duration}
+    duration_as_string: true
+    capabilities: {modes: [first_frame, first_last], durations: [5, 10], prompt_char_limit: 2500, price_per_second: 0}
+
+  seedance_ark:
+    type: ark                       # ByteDance Volcengine Ark
+    model: doubao-seedance-1-0-pro-250528
+    api_key: ${ARK_API_KEY}
+    capabilities: {modes: [text, first_frame, first_last], durations: [5, 10], price_per_second: 0}
+
+  veo:
+    type: gemini
+    model: veo-3.0-generate-001
+    api_key: ${GEMINI_API_KEY}
+    capabilities: {modes: [text, first_frame, first_last, reference], max_refs: 3, durations: [8],
+                   native_audio: true, price_per_second: 0}
+
+  sora:
+    type: openai
+    model: sora-2
+    api_key: ${OPENAI_API_KEY}
+    capabilities: {modes: [text, first_frame], durations: [4, 8, 12], native_audio: true, price_per_second: 0}
+
+  hailuo:
+    type: minimax
+    model: MiniMax-Hailuo-02
+    api_key: ${MINIMAX_API_KEY}
+    capabilities: {modes: [text, first_frame, first_last], durations: [6, 10]}
+
+  replicate_wan:
+    type: replicate
+    model: wan-video/wan-2.2-i2v-a14b
+    api_key: ${REPLICATE_API_TOKEN}
+    params: {first_frame: image}
+    capabilities: {modes: [first_frame], durations: [5]}
+
+  wan_local:                        # free on your own GPU: export a ComfyUI workflow in API format
+    type: comfyui
+    base_url: http://127.0.0.1:8188
+    workflow: workflows/wan_i2v.json   # put {{prompt}} {{image}} {{seed}} {{frames}} placeholders in it
+    capabilities: {modes: [first_frame, first_last], durations: [3, 5]}
+
+  kling_direct:                     # any API with YAML only, no code
+    type: http
+    roles: [video]
+    headers: {Authorization: "Bearer ${KLING_TOKEN}"}
+    submit:
+      url: https://api-singapore.klingai.com/v1/videos/image2video
+      body: {model_name: kling-v2-1, image: "{{first_frame_b64}}", image_tail: "{{last_frame_b64}}",
+             prompt: "{{prompt}}", duration: "{{duration}}", mode: pro}
+      id_path: data.task_id
+    poll:
+      url: https://api-singapore.klingai.com/v1/videos/image2video/{{id}}
+      status_path: data.task_status
+      done: [succeed]
+      failed: [failed]
+      every: 8
+    result_path: data.task_result.videos.0.url
+    capabilities: {modes: [first_frame, first_last], durations: [5, 10]}
+
+  # ---------- Voice ----------
+  elevenlabs:
+    type: elevenlabs
+    model: eleven_multilingual_v2
+    api_key: ${ELEVENLABS_API_KEY}
+    capabilities: {price_per_1k_chars: 0}
+    # lock one voice per character in bible/characters/<id>.yaml -> voice.ids.elevenlabs: <voice id>
+
+  minimax_voice:
+    type: minimax
+    model: speech-02-hd
+    api_key: ${MINIMAX_API_KEY}
+
+  openai_tts:
+    type: openai
+    model: gpt-4o-mini-tts
+    api_key: ${OPENAI_API_KEY}
+    voice: alloy
